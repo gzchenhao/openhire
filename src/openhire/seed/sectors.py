@@ -31,8 +31,8 @@ ZERO_EXTRACTION = (FIN,)
 
 _BY_SECTOR: dict[str, tuple[str, ...]] = {
     FIN: (
-        "cicc-hk", "citi-hk", "schonfeld-hk", "tower-research-hk", "airwallex-hk", "state-street-hk",
-        "flow-traders-hk", "barclays-hk", "fidelity-intl-hk", "verition-hk", "worldquant-hk",
+        "cicc-hk", "schonfeld-hk", "tower-research-hk", "airwallex-hk", "state-street-hk",
+        "flow-traders-hk", "verition-hk", "worldquant-hk",
     ),
     AV: (
         "waymo", "kodiak", "motional", "torcrobotics", "botauto", "nuro", "weride", "zoox", "waabi",

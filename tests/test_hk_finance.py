@@ -59,11 +59,11 @@ def test_fetch_keeps_only_the_place_and_sends_the_bare_tenant():
 
 def test_pilot_rows_are_seeded_scoped_and_labelled_finance():
     rows = [c for c in all_candidates() if sectors.sector_of(c.slug) == sectors.FIN]
-    assert len(rows) == 11
+    assert len(rows) == 8   # Citi, Barclays, Fidelity moved to the portal directory 11-30 (reports/159)
     for c in rows:
         assert split_scope(c.tenant)[1] == "hong kong", c
         assert c.company_id and "|" not in c.slug
-    assert sectors.zero_extraction("citi-hk") and not sectors.zero_extraction("waymo")
+    assert sectors.zero_extraction("cicc-hk") and not sectors.zero_extraction("waymo")
     for word in ("金融", "银行", "finance", "Banking"):
         assert service.check_sector(word) == "finance"
 
@@ -83,7 +83,7 @@ def test_zero_extraction_sector_never_meets_a_paid_extractor():
     Base.metadata.create_all(engine)
     now = dt.datetime(2026, 11, 17, tzinfo=dt.timezone.utc)
     with Session(engine, future=True) as s:
-        co = Company(id="citi-hk", name="Citi", ats_vendor="workday", ats_tenant="citi.wd5/2|place=hong kong")
+        co = Company(id="cicc-hk", name="CICC", ats_vendor="workday", ats_tenant="citi.wd5/2|place=hong kong")
         s.add(co)
         s.flush()
         res = FetchResult(ok=True, status=200, records=[JobRecord(
@@ -91,13 +91,13 @@ def test_zero_extraction_sector_never_meets_a_paid_extractor():
             apply_channel="https://citi.wd5.myworkdayjobs.com/2/job/R1", location="Kowloon  Hong Kong")])
         stats = ingest.IngestStats()
         ingest.ingest_company(s, co, res, Paid(), stats, now)
-        job = s.get(Job, "citi-hk:R1")
+        job = s.get(Job, "cicc-hk:R1")
         assert job is not None and job.extraction_source == "heuristic" and Paid.called == 0
 
 
 def test_rebuild_targets_leave_the_sector_out():
     from openhire.pipeline.rebuild import _PAID_ALLOWED
-    assert "citi-hk" in str(_PAID_ALLOWED().compile(compile_kwargs={"literal_binds": True}))
+    assert "cicc-hk" in str(_PAID_ALLOWED().compile(compile_kwargs={"literal_binds": True}))
 
 
 def test_back_office_words_reach_the_functions():

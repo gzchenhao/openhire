@@ -412,17 +412,18 @@ _COMEET = [
 # Read but not added: Optiver and XTX (no HK posting). Eleven Workday boards (HKEX, AIA,
 # Prudential, FWD, Sun Life, DBS, CLSA, BlackRock, Invesco, PIMCO, Bank of America) answered
 # HTTP 429 twice and were left alone; the weekly run may try them later through probe-boards.
+# 2026-11-30 (reports/159): Citi, Barclays and Fidelity International left the seed list. Their
+# Workday boards refused the weekly read from GitHub's runners (HTTP 429) on 11-17, 11-23 and
+# 11-30, the last two at the slowed pace of 0.8.75; they are in the portal directory instead
+# (seed/not_indexed.py), and read_board still reads them live from a seeker's own machine.
 _HK = "|place=hong kong"
 _HK_FINANCE: list[tuple[str, str, str, str]] = [
     ("beisen", "cicc" + _HK, "中金公司 CICC", "cicc-hk"),                                          # 67
-    ("workday", "citi.wd5/2" + _HK, "Citi 花旗", "citi-hk"),                                       # 34
     ("greenhouse", "schonfeld" + _HK, "Schonfeld", "schonfeld-hk"),                                # 16
     ("greenhouse", "towerresearchcapital" + _HK, "Tower Research Capital", "tower-research-hk"),    # 15
     ("ashby", "airwallex" + _HK, "Airwallex 空中云汇", "airwallex-hk"),                             # 12
     ("workday", "statestreet.wd1/Global" + _HK, "State Street 道富", "state-street-hk"),            # 11
     ("greenhouse", "flowtraders" + _HK, "Flow Traders", "flow-traders-hk"),                        # 11
-    ("workday", "barclays.wd3/External_Career_Site_Barclays" + _HK, "Barclays 巴克莱", "barclays-hk"),  # 7
-    ("workday", "fil.wd3/001" + _HK, "Fidelity International 富达国际", "fidelity-intl-hk"),        # 6
     ("greenhouse", "veritiongroupllc" + _HK, "Verition", "verition-hk"),                           # 6
     ("greenhouse", "worldquant" + _HK, "WorldQuant", "worldquant-hk"),                             # 1
 ]

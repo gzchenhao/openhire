@@ -21,7 +21,7 @@ def _e(text: str | None) -> str:
 
 
 SECTOR_NAMES_EN = {"autonomous_driving": "Autonomous driving", "embodied_ai": "Embodied AI",
-                   "ai_infra": "AI infrastructure and foundation models"}
+                   "ai_infra": "AI infrastructure and foundation models", "finance": "Finance (Hong Kong)"}
 
 # The page in two languages behind one 中文 / English switch (house_style.SWITCH); every row
 # comes from the registry, which already carries each sentence in both.

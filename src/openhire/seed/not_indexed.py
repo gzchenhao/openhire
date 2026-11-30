@@ -150,6 +150,19 @@ SECURITY_BLOCK_ATS = "first-party site (behind a bot challenge)"
 UNREACHED_ATS = "first-party site (did not answer our client; not yet assessed)"
 OWN_SITE_UNASSESSED_ATS = "first-party site (reachable; its job list not yet assessed)"
 GOOGLE_CAREERS_ATS = "Google Careers (not a system OpenHire reads)"
+WORKDAY_REFUSED_ATS = "Workday (refuses our weekly read with HTTP 429)"
+WORKDAY_REFUSED_REASON = (
+    "the employer's Workday board answered our weekly read from GitHub's machines with "
+    "a rate limit (HTTP 429) three weeks running, the last two at a slowed pace; we "
+    "stop rather than work around it. A seeker's own assistant can still read it live with "
+    "read_board from their own computer"
+)
+WORKDAY_REFUSED_REASON_ZH = (
+    "雇主的 Workday 招聘页连续三周对我们从 GitHub 机器发出的每周读取回「请求太多」（HTTP 429），"
+    "后两周已经放慢节奏；我们停下，不绕。求职者自己电脑上的助手仍可以用 read_board 现读"
+)
+WORKDAY_REFUSED_VIEW = "Not checked in a browser; Workday career sites are normally public without logging in."
+WORKDAY_REFUSED_VIEW_ZH = "还没用浏览器核过；Workday 招聘页通常不登录也能看"
 DAYEE_ATS = "Dayee wecruit 大易 (hotjob.cn, not yet assessed)"
 DAYEE_REASON = (
     "this employer's careers site runs on Dayee wecruit (大易, hotjob.cn), a system this index "
@@ -178,15 +191,18 @@ PORTAL_VIEW_ZH = {
 }
 
 # The three sectors this index covers, and what a seeker types for each.
-SECTORS = ("autonomous_driving", "embodied_ai", "ai_infra")
+SECTORS = ("autonomous_driving", "embodied_ai", "ai_infra", "finance")
 SECTOR_ALIASES = {
     "autonomous_driving": ("autonomous driving", "autonomous_driving", "av", "self-driving", "adas",
                            "自动驾驶", "智驾", "智能驾驶"),
     "embodied_ai": ("embodied ai", "embodied_ai", "embodied", "robotics", "robot", "humanoid",
                     "具身", "具身智能", "机器人", "人形机器人"),
     "ai_infra": ("ai infra", "ai_infra", "ai", "llm", "foundation models", "大模型", "人工智能"),
+    "finance": ("finance", "financial services", "banking", "bank", "insurance", "asset management",
+                "hedge fund", "trading", "金融", "银行", "銀行", "保险", "保險", "证券", "證券", "券商", "资管", "基金", "投行"),
 }
-SECTOR_NAMES_ZH = {"autonomous_driving": "自动驾驶", "embodied_ai": "具身智能", "ai_infra": "AI 基础设施与大模型"}
+SECTOR_NAMES_ZH = {"autonomous_driving": "自动驾驶", "embodied_ai": "具身智能", "ai_infra": "AI 基础设施与大模型",
+                   "finance": "金融（香港）"}
 
 
 @dataclass(frozen=True)
@@ -761,6 +777,35 @@ NOT_INDEXED: tuple[NotIndexedEmployer, ...] = (
         reason_zh="公司已停止运营（2025-11-29 停工通知，媒体公开报道；Moka 招聘门户 2026-09-02 已关停，官网域名 2026-10 已易主）",
         employer_opt_in={},
         sector="autonomous_driving", last_checked="2026-10-08",
+    ),
+    # 2026-11-30 (reports/159): the Hong Kong finance pilot's three Workday boards that never
+    # made it into the public snapshot. The URLs are the boards the seed list read on 11-17.
+    NotIndexedEmployer(
+        id="citi-hk", name="Citi 花旗",
+        aliases=("citi", "citibank", "citigroup", "花旗", "花旗银行", "花旗銀行"),
+        careers_url="https://citi.wd5.myworkdayjobs.com/2",
+        confirmed_by="read by the seed list on 2026-11-17; weekly reads refused on 11-17, 11-23 and 11-30",
+        ats=WORKDAY_REFUSED_ATS, reason=WORKDAY_REFUSED_REASON, reason_zh=WORKDAY_REFUSED_REASON_ZH,
+        employer_opt_in=dict(OWN_PAGE_OPT_IN), sector="finance", last_checked="2026-11-30",
+        portal_view=WORKDAY_REFUSED_VIEW, portal_view_zh=WORKDAY_REFUSED_VIEW_ZH,
+    ),
+    NotIndexedEmployer(
+        id="barclays-hk", name="Barclays 巴克莱",
+        aliases=("barclays", "巴克莱", "巴克萊"),
+        careers_url="https://barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays",
+        confirmed_by="read by the seed list on 2026-11-17; weekly reads refused on 11-17, 11-23 and 11-30",
+        ats=WORKDAY_REFUSED_ATS, reason=WORKDAY_REFUSED_REASON, reason_zh=WORKDAY_REFUSED_REASON_ZH,
+        employer_opt_in=dict(OWN_PAGE_OPT_IN), sector="finance", last_checked="2026-11-30",
+        portal_view=WORKDAY_REFUSED_VIEW, portal_view_zh=WORKDAY_REFUSED_VIEW_ZH,
+    ),
+    NotIndexedEmployer(
+        id="fidelity-intl-hk", name="Fidelity International 富达国际",
+        aliases=("fidelity international", "fidelity", "富达", "富達", "富达国际", "富達國際"),
+        careers_url="https://fil.wd3.myworkdayjobs.com/001",
+        confirmed_by="read by the seed list on 2026-11-17; weekly reads refused on 11-17, 11-23 and 11-30",
+        ats=WORKDAY_REFUSED_ATS, reason=WORKDAY_REFUSED_REASON, reason_zh=WORKDAY_REFUSED_REASON_ZH,
+        employer_opt_in=dict(OWN_PAGE_OPT_IN), sector="finance", last_checked="2026-11-30",
+        portal_view=WORKDAY_REFUSED_VIEW, portal_view_zh=WORKDAY_REFUSED_VIEW_ZH,
     ),
 )
 

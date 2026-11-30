@@ -63,11 +63,13 @@ OTHER_IDS = ["rokae", "horizon", "baai"]
 SURVEY_1030_IDS = ["weave-robotics", "scythe-robotics", "innoviz"]
 SURVEY_1103_IDS = ("tesla", "baidu-apollo", "huawei", "xpeng-motors", "byd", "xiaomi-ev", "didi-autonomous", "meituan", "deepmind")
 CEASED_IDS = ["haomo"]
+# 2026-11-30 (reports/159): Hong Kong finance Workday boards refused three weeks running.
+FINANCE_1130_IDS = ("citi-hk", "barclays-hk", "fidelity-intl-hk")
 
 
 def test_registry_holds_the_feishu_employers_nio_the_own_page_ones_and_haomo():
     ids = [e.id for e in not_indexed.NOT_INDEXED]
-    assert ids == [*FEISHU_IDS, "nio", *OWN_PAGE_IDS, *OTHER_IDS, *SURVEY_1030_IDS, *SURVEY_1103_IDS, *CEASED_IDS]
+    assert ids == [*FEISHU_IDS, "nio", *OWN_PAGE_IDS, *OTHER_IDS, *SURVEY_1030_IDS, *SURVEY_1103_IDS, *CEASED_IDS, *FINANCE_1130_IDS]
     assert len(set(ids)) == len(ids)
     for e in not_indexed.NOT_INDEXED:
         assert e.aliases, e.id
@@ -207,7 +209,7 @@ def test_registry_urls_are_the_confirmed_ones_and_say_what_confirmed_them():
     assert "bot-challenge" in not_indexed.by_id("innoviz").reason
     by_title = {e.id for e in not_indexed.NOT_INDEXED if e.confirmed_by == "title"}
     assert by_title == (set(urls) - {"sensetime", "nio", "deeprobotics", "haomo"} - survey_1020 - survey_1021
-                        - set(SURVEY_1030_IDS) - (set(SURVEY_1103_IDS) - {"xpeng-motors"}))
+                        - set(SURVEY_1030_IDS) - (set(SURVEY_1103_IDS) - {"xpeng-motors"}) - set(FINANCE_1130_IDS))
     assert "zhipin.com" in not_indexed.by_id("deeprobotics").confirmed_by
     sensetime = not_indexed.by_id("sensetime")
     assert "feishucdn" in sensetime.confirmed_by and "title not retrieved" in sensetime.confirmed_by
@@ -434,3 +436,15 @@ def test_new_user_facing_strings_carry_no_em_dash():
         assert EM_DASH not in body, fn
     assert EM_DASH not in (mcp_server.get_company_info.__doc__ or "")
     assert src.count("known_not_indexed") >= 3
+
+
+def test_hong_kong_finance_workday_boards_are_portals_not_seeds():
+    from openhire.seed import all_candidates
+    seeded = {c.slug for c in all_candidates()}
+    for eid in FINANCE_1130_IDS:
+        e = not_indexed.by_id(eid)
+        assert e.sector == "finance" and eid not in seeded
+        assert e.ats == not_indexed.WORKDAY_REFUSED_ATS and "429" in e.reason and "read_board" in e.reason
+        assert e.careers_url.startswith("https://") and "myworkdayjobs.com" in e.careers_url
+    assert [e.id for e in not_indexed.lookup("花旗")] == ["citi-hk"]
+    assert {e.id for e in not_indexed.portals("finance")} == set(FINANCE_1130_IDS)

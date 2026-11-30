@@ -58,7 +58,7 @@ def test_sector_filter_takes_what_a_seeker_types(typed, sector):
 
 def test_an_unknown_sector_is_refused_with_the_choices():
     with pytest.raises(OpenHireError) as ei:
-        service.list_portals("banking")
+        service.list_portals("gaming")
     assert ei.value.code == "ERR_BAD_SECTOR" and "embodied_ai" in ei.value.message
     assert service.list_portals("")["sector"] == "all"
 
@@ -90,7 +90,7 @@ def test_cli_prints_json_and_writes_the_page(tmp_path):
     out = tmp_path / "portals.html"
     res = runner.invoke(app, ["portals", "--html", str(out)])
     assert res.exit_code == 0 and out.read_text(encoding="utf-8") == render()
-    assert runner.invoke(app, ["portals", "--sector", "banking"]).exit_code == 2
+    assert runner.invoke(app, ["portals", "--sector", "gaming"]).exit_code == 2
 
 
 def test_an_indexed_employer_with_a_second_portal_says_so_in_company_info(tmp_path, monkeypatch):
