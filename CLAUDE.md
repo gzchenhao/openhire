@@ -10,7 +10,7 @@
 
 - **GitHub：** https://github.com/gzchenhao/openhire （owner `gzchenhao`，main，最新 tag v0.8.4 由 Actions 建）
 - **v0.8.80（2026-11-30，云端会话，`reports/159`）：** Workday 放慢试两周的结论：**花旗、巴克莱、富达国际三周没进过快照，移出种子表进门户目录**（`seed/not_indexed.py` 新开 `finance` 一栏，`WORKDAY_REFUSED_ATS`，原因写 429 与 read_board 现读）；香港金融试点 8 家。11-30 快照手动触发（定时到 16:53 UTC 未起跑），222 家、25,790 条。1245 tests。
-- **v0.8.79（2026-11-24，云端会话，`reports/158`）：** 模拟求职者 11-23 夜（US$6.04，累计 185.89，**额度到顶，测试结束**；46 条：high 0）：check_employer 在通用后缀域名 RDAP 无记录时，首页打不开不再说「是网络不是这个站」，改提示核对拼写（`reason: no_registration`）。日读定时任务 12-13 关。1244 tests。
+- **v0.8.79（2026-11-24，云端会话，`reports/158`）：** 模拟求职者 11-23 夜（US$6.04，累计 185.89，**额度到顶，测试结束**；46 条：high 0）：check_employer 在通用后缀域名 RDAP 无记录时，首页打不开不再说「是网络不是这个站」，改提示核对拼写（`reason: no_registration`）。日读定时任务 12-01 已关（领导定，测试已结束）。1244 tests。
 - **v0.8.78（2026-11-23，云端会话，`reports/157`）：** 11-23 快照在 NVIDIA 2,000 条详情上读了一小时、撞到 90 分钟上限被取消（建种子表时 NVIDIA、AutoStore、花旗、富达第一页已通，BD、道富、巴克莱仍被拒）。Workday 详情**重试后仍 429 就停读这一家的详情**，**每家详情最多 12 分钟**（`_DETAIL_BUDGET_SECONDS`），没读到的保留列表字段。1243 tests。
 - **v0.8.77（2026-11-23，云端会话，`reports/156`）：** 模拟求职者 11-22 夜（US$10.98，累计 179.86，74 条：high 0）：已下架岗位的 dates_in_words 改说「Y 起不再返回（已下架）」，不再说「当天仍返回」。1241 tests。
 - **v0.8.76（2026-11-22，云端会话，`reports/155`）：** 模拟求职者 11-19、11-20、11-21 三晚（累计约 US$168.88，四条 high 全修）：「产品或项目管理经验」算岗位年限；年限到「经验」放宽到 60 字；「1.5年」前后有条目号时是序号，单独时按 1 年；**同一启事几个年限取最大，中间有「或」或学历词时取最小**；正文写混合办公时 onsite 字段让位，**读取时 `service.effective_remote`**（地点写 Remote-Friendly 报 remote，正文混合办公报 hybrid；search / get_job / read_board 共用，`remote=true` 的 SQL 筛选还按入库字段）；正文写「接受校招生」时 /social/ 不再提示；check_employer 遇占位文字报 not_applicable。11-20、11-21 云端改版本号的命令卡在权限确认，改用 python 写文件。1240 tests。
