@@ -115,3 +115,44 @@ def test_track_only_builds_the_dashboard_locally():
     track = _text("job-track")
     assert "uvx openhire dashboard" in track and "uploaded nowhere" in track
     assert "never whether the employer read" in track.lower() or "Never say the employer ignored" in track
+
+
+# --- The CV: who reads it, said before it is read (0.9.1) -------------------------------
+# 「简历不出你的电脑」is a promise about OpenHire. The commands below have the user's own assistant
+# read cv.md, and a cloud assistant processes what it reads on its provider's servers. The user
+# hears that from the command before the first read, and no file says the CV "never leaves".
+
+def test_commands_that_read_the_cv_say_who_reads_it_first():
+    assert set(build_skills.READS_CV) == {"job-setup", "job-fit", "job-tailor", "job-interview"}
+    for name in build_skills.SKILLS:
+        text = (ROOT / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
+        if name in build_skills.READS_CV:
+            assert build_skills.CV_NOTICE in text, name
+            assert text.index("## Before you read the CV for the first time") < text.index("## Steps"), name
+        else:
+            assert "cv_notice" not in text, name
+            assert "read `cv.md`" not in text and "From `cv.md`" not in text, f"{name} reads the CV without the notice"
+
+
+def test_the_notice_is_plain_about_cloud_assistants_and_asks_first():
+    n = build_skills.CV_NOTICE
+    assert "OpenHire never receives the CV" in n and "OpenHire 收不到它" in n
+    assert "cloud" in n and "云端" in n, "it names the case that matters"
+    assert "go on only when they agree" in n and "要继续吗" in n and "Shall I go on?" in n
+    assert "cv_notice: shown" in n and "do not ask again" in n
+    assert "If they decline, do not read the file" in n
+    for cmd in ("job-check", "job-scan", "job-track", "job-pay"):
+        assert cmd in n, "declining still leaves the commands that need no CV"
+
+
+def test_no_command_claims_the_cv_never_leaves_the_machine():
+    for name in build_skills.SKILLS:
+        text = (ROOT / "skills" / name / "SKILL.md").read_text(encoding="utf-8").lower()
+        for claim in ("never leaves", "stays in the user's folder", "read on this machine", "不出你的电脑"):
+            assert claim not in text, (name, claim)
+
+
+def test_contact_details_can_stay_out_of_the_cv():
+    tailor = (ROOT / "skills" / "job-tailor" / "SKILL.md").read_text(encoding="utf-8")
+    assert "do not ask for them" in tailor and "（电话 · 邮箱：导出后自己填）" in tailor
+    assert "delete them from `cv.md` first" in build_skills.CV_NOTICE

@@ -141,3 +141,23 @@ def test_integration_page_names_real_tools_and_the_real_address():
                  "salary_benchmark", "watch_intent", "check_watches", "list_portals", "refresh_index"):
         assert name in tools and f"`{name}`" in page, name
     assert "Never pass the CV" in page and "不要把简历" in page
+
+
+# --- The résumé promise is about OpenHire, and the page says who does read the CV (0.9.1) ---
+
+def test_readmes_say_who_reads_the_cv():
+    en = (ROOT / "README.md").read_text(encoding="utf-8")
+    zh = (ROOT / "README.zh-CN.md").read_text(encoding="utf-8")
+    assert "have your own assistant read your CV" in en and "A cloud assistant processes what it reads" in en
+    assert "say so before the first read. OpenHire still receives nothing." in en
+    assert "会让你自己的助手读简历" in zh and "命令在第一次读之前会先告诉你。OpenHire 仍然什么都收不到。" in zh
+    for text in (en, zh):
+        assert "file never leaves your machine" not in text.lower() and "文件不出你的电脑" not in text
+        assert "助手在本机读" not in text and "read on your machine" not in text
+
+
+def test_privacy_policy_names_the_assistant_as_the_reader():
+    pol = (ROOT / "docs" / "PRIVACY.md").read_text(encoding="utf-8")
+    assert "Your assistant is the one that reads the CV" in pol
+    assert "a cloud assistant processes its text on its provider's servers" in pol
+    assert "before\n  the first read" in pol or "before the first read" in pol.replace("\n  ", " ")

@@ -185,3 +185,13 @@ def test_local_workflow_keeps_the_cv_on_the_machine_and_gives_no_verdict(name, l
     listed = {p.name: p for p in asyncio.run(mcp.list_prompts())}
     for a in listed[name].arguments or []:
         assert a.name in ("job", "focus"), f"{name} takes {a.name}: a template must never take CV text"
+
+
+def test_cv_prompts_say_who_reads_the_cv_and_do_not_claim_it_is_read_locally():
+    """0.9.1: the assistant reads cv.md, and a cloud assistant processes it on its provider's
+    servers. The prompt has it say so before the first read; it no longer says 'read it here'."""
+    for text in (prompts.LOCAL_CV_ZH, prompts.LOCAL_CV_EN):
+        assert "你在本机读" not in text and "read it here" not in text
+    assert "云端" in prompts.LOCAL_CV_ZH and "等我说继续再读" in prompts.LOCAL_CV_ZH
+    assert "cloud assistant" in prompts.LOCAL_CV_EN and "only when I say go on" in prompts.LOCAL_CV_EN
+    assert "不进任何工具参数" in prompts.LOCAL_CV_ZH and "never go into any tool argument" in prompts.LOCAL_CV_EN

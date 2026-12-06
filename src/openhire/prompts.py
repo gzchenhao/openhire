@@ -261,9 +261,12 @@ def shortlist(
     ])
 
 
-LOCAL_CV_ZH = ("简历在我本机的 cv.md（没有就先问我要），你在本机读；简历内容、我的名字、电话、邮箱一律不进任何工具参数，"
+LOCAL_CV_ZH = ("简历在我本机的 cv.md（没有就先问我要），由你来读。如果你是云端的助手，第一次读之前先用一句话告诉我："
+               "简历内容会交给你背后的模型处理，等我说继续再读。简历内容、我的名字、电话、邮箱一律不进任何工具参数，"
                "工具只传 job_id 或公司名。写出的文件存在我本机的 openhire/ 目录。")
-LOCAL_CV_EN = ("My CV is in cv.md on this machine (ask me for it if it is missing); read it here. Its text, my name, phone and "
+LOCAL_CV_EN = ("My CV is in cv.md on this machine (ask me for it if it is missing); you are the one who reads it. If you are a "
+               "cloud assistant, tell me in one sentence before the first read that its text is processed by the model behind you, "
+               "and read it only when I say go on. Its text, my name, phone and "
                "email never go into any tool argument: tools get only a job_id or a company name. Write files to openhire/ on this machine.")
 NO_VERDICT_ZH = "不要给「别投」的结论或总分，不要把岗位叫假岗或僵尸岗；只给事实和匹配情况，我自己决定。"
 NO_VERDICT_EN = "No 'do not apply' verdict or single score, and never call a posting fake or a ghost; give facts and fit, I decide."
@@ -272,7 +275,7 @@ NO_VERDICT_EN = "No 'do not apply' verdict or single score, and never call a pos
 def evaluate_fit(
     job: Annotated[str, Field(description="An OpenHire job id, or the employer and title, e.g. unitree:123 or Waymo perception engineer")],
 ) -> str:
-    """How a posting fits you: facts from the employer's system against your CV, read on your machine."""
+    """How a posting fits you: facts from the employer's system against your CV, which your own assistant reads."""
     if _zh(job):
         return "\n".join([
             f"帮我评估这个岗位：{job}",
@@ -293,7 +296,7 @@ def evaluate_fit(
 def tailor_cv(
     job: Annotated[str, Field(description="An OpenHire job id, or the employer and title")],
 ) -> str:
-    """Reword your CV for one posting on your machine: reorder and rephrase, never invent."""
+    """Reword your CV for one posting, as a file in your own folder: reorder and rephrase, never invent."""
     if _zh(job):
         return "\n".join([
             f"按这个岗位改我的简历：{job}",
@@ -316,7 +319,7 @@ def tailor_cv(
 def story_bank(
     focus: Annotated[str, Field(description="Optional: a role or a posting to prepare for, e.g. 感知算法 or unitree:123")] = "",
 ) -> str:
-    """Build STAR + reflection interview stories from your real experience, kept on your machine."""
+    """Build STAR + reflection interview stories from your real experience, kept as a file in your own folder."""
     if _zh(focus) or not focus:
         return "\n".join([
             f"帮我准备面试故事{('，针对：' + focus) if focus else ''}。",

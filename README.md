@@ -59,7 +59,7 @@ Add an MCP server of type streamable HTTP at `https://openhire-vlny.onrender.com
 { "mcpServers": { "openhire": { "command": "uvx", "args": ["openhire@latest", "serve"] } } }
 ```
 
-Needs [uv](https://docs.astral.sh/uv/). The server downloads the public index (about 30 MB) by itself on first start. On Claude Desktop, download [`openhire-0.9.0.mcpb`](https://github.com/gzchenhao/openhire/releases/latest) and double-click it: no terminal, no Python. On Cursor: [![Install MCP Server in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=openhire&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyJvcGVuaGlyZUBsYXRlc3QiLCJzZXJ2ZSJdfQ==)
+Needs [uv](https://docs.astral.sh/uv/). The server downloads the public index (about 30 MB) by itself on first start. On Claude Desktop, download [`openhire-0.9.1.mcpb`](https://github.com/gzchenhao/openhire/releases/latest) and double-click it: no terminal, no Python. On Cursor: [![Install MCP Server in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=openhire&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyJvcGVuaGlyZUBsYXRlc3QiLCJzZXJ2ZSJdfQ==)
 
 Not sure which steps are yours? The [connect guide](https://gzchenhao.github.io/openhire/connect.html) asks which assistant you use (ChatGPT, Claude, 豆包, DeepSeek, Cursor, 腾讯 WorkBuddy, VS Code) and shows only that one's steps. Every client's configuration is in the [reference](https://github.com/gzchenhao/openhire/blob/main/docs/reference.md#works-with).
 
@@ -94,7 +94,7 @@ My résumé stays on my machine; never send it to any server. I apply by clickin
 </tr>
 <tr>
 <td valign="top"><sub><b>The dashboard</b> (<code>job-track</code>, or <code>ohp dashboard</code>): which postings you applied to are still up, which were taken down, and what is new on your watches. One file on your machine, uploaded nowhere. A demo fingerprint; the postings and dates are real, from the 2026-11-30 index.</sub></td>
-<td valign="top"><sub><b>The tailored CV</b> (<code>job-tailor</code>): your assistant fills a bundled template from your own <code>cv.md</code> and you print it to PDF. The file never leaves your machine. Sample content, a fictional person.</sub></td>
+<td valign="top"><sub><b>The tailored CV</b> (<code>job-tailor</code>): your assistant fills a bundled template from your own <code>cv.md</code> and you print it to PDF. OpenHire never receives it: your own assistant reads the file, and no tool takes a CV. Sample content, a fictional person.</sub></td>
 </tr>
 </table>
 
@@ -106,7 +106,7 @@ It tells you whether the posting is still there, never whether the employer read
 
 ## Three things OpenHire never does
 
-1. **No résumé, ever.** Your résumé stays on your machine. Only an anonymous, client-generated fingerprint and a job id ever cross the wire; the protocol has no résumé field, an extra `resume` argument is refused, and CI pins it.
+1. **No résumé, ever.** Your résumé stays on your machine. Only an anonymous, client-generated fingerprint and a job id ever cross the wire; the protocol has no résumé field, an extra `resume` argument is refused, and CI pins it. Three commands (`job-fit`, `job-tailor`, `job-interview`) have your own assistant read your CV. A cloud assistant processes what it reads under its own privacy settings, and the commands say so before the first read. OpenHire still receives nothing.
 2. **Never applies for you.** It hands you the employer's own apply page and never submits anything to any ATS. Even our own tests only GET the form once and stop.
 3. **No tracking.** No analytics, no view counting, no telemetry. The server keeps one anonymous authorization record (fingerprint + job id) and nothing about who you are; the index itself runs on your machine.
 

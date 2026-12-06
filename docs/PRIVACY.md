@@ -24,8 +24,12 @@ repository (`tests/test_privacy.py`, `tests/test_snapshot.py`), not by promise a
   fit tables, the exported CV page and the dashboard page (`ohp dashboard`) are files in your
   own folder, written by your assistant or by the `ohp` command. None of them is sent to
   OpenHire: the tools those commands call take a job id, a company name, search filters or
-  the anonymous fingerprint, and nothing else. What your assistant itself does with a file
-  it reads for you is governed by that assistant's own provider and settings, not by us.
+  the anonymous fingerprint, and nothing else. Your assistant is the one that reads the CV:
+  a cloud assistant processes its text on its provider's servers like any message you send
+  it, under that provider's terms and your settings there, not ours. The commands that read
+  the CV (`job-setup`, `job-fit`, `job-tailor`, `job-interview`) tell you this once, before
+  the first read, and go on only when you agree. To keep it off any server, use an assistant
+  that runs a model on your own machine.
 
 ## 2. What the server stores and why
 
