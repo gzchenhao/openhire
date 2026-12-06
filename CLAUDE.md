@@ -17,6 +17,7 @@
   ⑤ **README 里的数字由测试钉到 `docs/numbers.json`：重生成 numbers.json 时两份 README 一起改**（雇主数、在架数、应届生可投数、徽章）。
   ⑥ 给四个求职技能包的议题稿在私库 `skill-pack-issue-drafts-2026-12-06.md`，由本机发（本机待办 55）；八个命令在真实 Claude Code 会话里的实测排在本机待办 56。丁（作者故事）不做。
   真实索引抽查 165 条体检单时发现 139 条岗位有薪资数字没有币种，卡片原来会崩，已修并加测试。**服务器现在 16 个工具、12 个提示词、8 个技能。** 1314 tests。
+  **发版当天补（不发版，1324 tests）：** 托管部署（run 47622918175）主机已升到 0.9.0、`/mcp` 通，但最后一步查网页碰到一次 503 记为失败（免费主机刚换版本的几秒会拒绝请求）。网页检查改成 `scripts/hosted_pages_check.py`（5xx 或连不上最多问六次，4xx 或内容不对立刻失败），部署与每日体检都用它；**`deploy-hosted.yml` 加手动入口 `check_only`：只检查不部署**，云端用 `gh api -X POST repos/gzchenhao/openhire/actions/workflows/deploy-hosted.yml/dispatches -f ref=main -F 'inputs[check_only]=true'` 触发（复查 run 47623519335 全过）。**云端容器连不上 `openhire-vlny.onrender.com`（出网白名单不含），托管端点的核对一律走这个入口。** 改仓库描述、主页、主题词云端没有权限（改仓库设置被拒），走本机待办（这次是第 57 条）。
 - **v0.8.80（2026-11-30，云端会话，`reports/159`）：** Workday 放慢试两周的结论：**花旗、巴克莱、富达国际三周没进过快照，移出种子表进门户目录**（`seed/not_indexed.py` 新开 `finance` 一栏，`WORKDAY_REFUSED_ATS`，原因写 429 与 read_board 现读）；香港金融试点 8 家。11-30 快照手动触发（定时到 16:53 UTC 未起跑），222 家、25,790 条。1245 tests。
 - **v0.8.79（2026-11-24，云端会话，`reports/158`）：** 模拟求职者 11-23 夜（US$6.04，累计 185.89，**额度到顶，测试结束**；46 条：high 0）：check_employer 在通用后缀域名 RDAP 无记录时，首页打不开不再说「是网络不是这个站」，改提示核对拼写（`reason: no_registration`）。日读定时任务 12-01 已关（领导定，测试已结束）。1244 tests。
 - **v0.8.78（2026-11-23，云端会话，`reports/157`）：** 11-23 快照在 NVIDIA 2,000 条详情上读了一小时、撞到 90 分钟上限被取消（建种子表时 NVIDIA、AutoStore、花旗、富达第一页已通，BD、道富、巴克莱仍被拒）。Workday 详情**重试后仍 429 就停读这一家的详情**，**每家详情最多 12 分钟**（`_DETAIL_BUDGET_SECONDS`），没读到的保留列表字段。1243 tests。

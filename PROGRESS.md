@@ -4,7 +4,7 @@
 
 ## 2026-12-06（云端）· 0.9.0：求职命令包与岗位体检单（161）
 
-- 已完成：领导批 160 号「甲乙丙做，丁不做，放开手脚」。八个求职命令（`skills/job-*`，由 `scripts/build_skills.py` 生成）；第 16 个工具 `check_posting`（岗位体检单，七栏固定）与 `ohp card`、`ohp dashboard`（本机求职看板）；一页简历模板中英各一；README 拆成英文、中文两份并重写第一屏，参考内容搬到 `docs/reference.md`；`docs/integrate.md`（给别的技能包的接入说明）；四个页面页脚加点星一句；四份议题稿在私库，交本机待办 55。证据：1314 tests；`claude plugin validate` 与 `npx skills add --list` 都列出八个；真实索引抽查体检单 165 条出错 0 条（抽查时修了「有薪资数字没币种」会出错的缺陷，索引里 139 条）。
+- 已完成：领导批 160 号「甲乙丙做，丁不做，放开手脚」。八个求职命令（`skills/job-*`，由 `scripts/build_skills.py` 生成）；第 16 个工具 `check_posting`（岗位体检单，七栏固定）与 `ohp card`、`ohp dashboard`（本机求职看板）；一页简历模板中英各一；README 拆成英文、中文两份并重写第一屏，参考内容搬到 `docs/reference.md`；`docs/integrate.md`（给别的技能包的接入说明）；四个页面页脚加点星一句；四份议题稿在私库，交本机待办 55。证据：1324 tests；PyPI、Release、Registry、托管端点都是 0.9.0（托管部署最后一步查网页碰到一次 503，当天把网页检查改成会重试的脚本并加了只检查不部署的入口，复查全过）；`claude plugin validate` 与 `npx skills add --list` 都列出八个；真实索引抽查体检单 165 条出错 0 条（抽查时修了「有薪资数字没币种」会出错的缺陷，索引里 139 条）。
 - 关键决策：定位改说「自带一手岗位数据的求职命令包」，主句不变；点星一句只进页面页脚，不进工具结果、服务器指令、技能文件、查公司页；匹配只给证据表不打分；体检单不说岗位真假；README 的数字由测试钉到 `numbers.json`。
 - 下一步：本机发议题（待办 55）、在真实 Claude Code 会话里实测八个命令（待办 56）；12-07 快照后重出 numbers.json 并同步两份 README；12-20 按 160 号口径复盘 stars 与访客。
 - 待领导确认：无。
