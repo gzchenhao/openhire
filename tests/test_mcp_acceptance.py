@@ -90,6 +90,8 @@ async def test_all_five_acceptance_scripts(seeded):
             "manage_watch",
             # 0.8.68: the description the index holds, one posting at a time (Howard, 2026-11-17).
             "get_job",
+            # 0.9.0: the 岗位体检单, one posting's measured facts as one card (reports/161).
+            "check_posting",
         }
         portals = _payload(await client.call_tool("list_portals", {"sector": "具身"}))
         assert portals["@type"] == "PortalDirectory" and portals["sector"] == "embodied_ai"
@@ -114,6 +116,11 @@ async def test_all_five_acceptance_scripts(seeded):
         assert one["job_id"] == r[0]["job_id"] and one["status"] == "live"
         assert len(one["description"]) <= 50 and one["description_total_chars"] >= len(one["description"])
         bad = _payload(await client.call_tool("get_job", {"job_id": r[0]["job_id"], "resume": "x"}))
+        assert bad["error"] == "ERR_PII_NOT_ACCEPTED", bad
+        card = _payload(await client.call_tool("check_posting", {"job_id": r[0]["job_id"]}))
+        assert card["@type"] == "PostingCheck" and card["status"] == "live"
+        assert card["card"]["zh"].startswith("## 岗位体检单") and card["card"]["en"].startswith("## Posting check")
+        bad = _payload(await client.call_tool("check_posting", {"job_id": r[0]["job_id"], "cv": "x"}))
         assert bad["error"] == "ERR_PII_NOT_ACCEPTED", bad
 
         # --- Script 2: is the first company legit / a ghost job? --------------

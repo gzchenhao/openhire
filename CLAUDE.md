@@ -6,9 +6,17 @@
 2. **再读 `PROGRESS.md`** — 了解已完成到哪一步、关键决策与理由、下一步、待用户确认事项。
 3. **禁止重做已完成的工作。** M1–M4 已全部完成，**v0.1 已公开发布**（见下方发布状态、PROGRESS.md 验收证据）。除非用户明确要求返工，不要重建已完成的里程碑。
 
-## 发布状态（最新 v0.8.80 · 2026-11-30；v0.1 首发 2026-07-15）
+## 发布状态（最新 v0.9.0 · 2026-12-06；v0.1 首发 2026-07-15）
 
 - **GitHub：** https://github.com/gzchenhao/openhire （owner `gzchenhao`，main，最新 tag v0.8.4 由 Actions 建）
+- **v0.9.0（2026-12-06，云端会话，`reports/161`）：** 领导批 160 号「甲乙丙做，丁不做，放开手脚」。**新定位：「自带一手岗位数据的求职命令包」**（主句不变）。
+  ① **八个求职命令**（技能）`skills/job-setup|job-scan|job-check|job-fit|job-tailor|job-track|job-interview|job-pay`，Claude Code 里是 `/openhire:job-check` 这类斜杠命令，其他助手 `npx skills add gzchenhao/openhire`；**全部由 `scripts/build_skills.py` 生成，改命令只改这个脚本再跑一遍**，`tests/test_skills.py` 防走样（两条不变的规矩：简历不进任何工具调用，只报量到的事实不下结论）；旧技能 `openhire-job-search` 已删。简历模板 `skills/job-tailor/templates/cv-zh.html`、`cv-en.html`（一页、无脚本、无外链）。
+  ② **第 16 个工具 `check_posting(job_id)`：岗位体检单**（`src/openhire/cards.py`），七栏固定：还在不在、挂了多久、这家公司近 30 天、薪资、要求、投之前要确认、我们看不到的；返回字段加中英两张现成卡片，不打分、不说岗位真假。命令行 `ohp card <job_id> [--html 文件]`、`ohp dashboard`（`dashboard.py`，本机求职看板：记下的投递还在不在、盯岗近况；只看不动盯岗标记，不联网）。
+  ③ **README 拆成两份**：`README.md`（英文，**唯一带版本号的一份**）与 `README.zh-CN.md`；原来的参考内容搬到 `docs/reference.md`；`docs/integrate.md` 是给别的求职技能包的接入说明（可直接贴的一段，中英各一）。演示图在 `docs/img/`（体检单、看板、简历页各中英一张；体检单用真实岗位，看板用演示指纹加真实岗位，简历是虚构样例）。
+  ④ **点星一句只在页面页脚**（`house_style.STAR_ZH / STAR_EN`：两个首页、连接向导、求职清单；README 各一句），**不进工具结果、服务器指令、提示词、技能文件，不上查公司页**，`tests/test_readme.py` 钉住。
+  ⑤ **README 里的数字由测试钉到 `docs/numbers.json`：重生成 numbers.json 时两份 README 一起改**（雇主数、在架数、应届生可投数、徽章）。
+  ⑥ 给四个求职技能包的议题稿在私库 `skill-pack-issue-drafts-2026-12-06.md`，由本机发（本机待办 55）；八个命令在真实 Claude Code 会话里的实测排在本机待办 56。丁（作者故事）不做。
+  真实索引抽查 165 条体检单时发现 139 条岗位有薪资数字没有币种，卡片原来会崩，已修并加测试。**服务器现在 16 个工具、12 个提示词、8 个技能。** 1314 tests。
 - **v0.8.80（2026-11-30，云端会话，`reports/159`）：** Workday 放慢试两周的结论：**花旗、巴克莱、富达国际三周没进过快照，移出种子表进门户目录**（`seed/not_indexed.py` 新开 `finance` 一栏，`WORKDAY_REFUSED_ATS`，原因写 429 与 read_board 现读）；香港金融试点 8 家。11-30 快照手动触发（定时到 16:53 UTC 未起跑），222 家、25,790 条。1245 tests。
 - **v0.8.79（2026-11-24，云端会话，`reports/158`）：** 模拟求职者 11-23 夜（US$6.04，累计 185.89，**额度到顶，测试结束**；46 条：high 0）：check_employer 在通用后缀域名 RDAP 无记录时，首页打不开不再说「是网络不是这个站」，改提示核对拼写（`reason: no_registration`）。日读定时任务 12-01 已关（领导定，测试已结束）。1244 tests。
 - **v0.8.78（2026-11-23，云端会话，`reports/157`）：** 11-23 快照在 NVIDIA 2,000 条详情上读了一小时、撞到 90 分钟上限被取消（建种子表时 NVIDIA、AutoStore、花旗、富达第一页已通，BD、道富、巴克莱仍被拒）。Workday 详情**重试后仍 429 就停读这一家的详情**，**每家详情最多 12 分钟**（`_DETAIL_BUDGET_SECONDS`），没读到的保留列表字段。1243 tests。

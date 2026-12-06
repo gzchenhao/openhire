@@ -224,6 +224,7 @@ def landing_html() -> str:
 <h2>页面</h2>
 <ul>
 <li><p class="lead"><a href="{e(url)}/connect">连接向导</a></p><p>选你用的 AI 助手（ChatGPT、Claude、豆包、DeepSeek、Cursor、腾讯 WorkBuddy、VS Code）。只看它的步骤。</p></li>
+{house_style.COMMANDS_ZH}
 <li><p class="lead"><a href="{e(url)}/checklist">求职清单</a></p><p>找工作的七步。每一步写明谁做、去哪里做。免费，不用注册，中英文切换。</p></li>
 <li><p class="lead"><a href="{e(url)}/check-company">查公司</a></p><p>入职前核对公司。只有官方网站，免费。</p></li>
 <li><p class="lead"><a href="{e(url)}/portals">读不到的招聘门户</a></p><p>岗位放在飞书、BOSS 直聘或没有列表的官网上的公司。点它们自己的招聘页。</p></li>
@@ -237,6 +238,7 @@ def landing_html() -> str:
 <li><p>完整条款看<a href="{e(PRIVACY_URL)}">隐私说明</a>。源码和数字看 <a href="{e(REPO_URL)}">GitHub</a>。</p></li>
 </ul>
 <hr>
+{house_style.STAR_ZH}
 <p class="dim">数据有误或想更正贵公司的岗位状态？<a href="{claim}">雇主认领入口</a>，免费，也可以直接要求我们把贵公司从索引中移除。</p>"""
     en = f"""{date_line}<h1>OpenHire · hosted MCP endpoint</h1>
 <p class="dim">Companies screen you with AI. Screen them back. Ghosted? Check whether the job is still open first.</p>
@@ -253,6 +255,7 @@ def landing_html() -> str:
 <h2>Pages</h2>
 <ul>
 <li><p class="lead"><a href="{e(url)}/connect">Connect guide</a></p><p>Select your AI assistant (ChatGPT, Claude, Doubao, DeepSeek, Cursor, Tencent WorkBuddy, VS Code). See only its steps.</p></li>
+{house_style.COMMANDS_EN}
 <li><p class="lead"><a href="{e(url)}/checklist">Job-search checklist</a></p><p>Seven steps. Each step says who does it and where. Free. No sign-up. Chinese and English.</p></li>
 <li><p class="lead"><a href="{e(url)}/check-company">Check a company</a> (in Chinese)</p><p>Check a company before you join. Official sites only. Free.</p></li>
 <li><p class="lead"><a href="{e(url)}/portals">Hiring portals we cannot read</a></p><p>Companies that post on Feishu, BOSS Zhipin or a site with no list. Click their own careers pages.</p></li>
@@ -266,6 +269,7 @@ def landing_html() -> str:
 <li><p>Full terms: <a href="{e(PRIVACY_URL)}">privacy policy</a>. Source and numbers: <a href="{e(REPO_URL)}">GitHub</a>.</p></li>
 </ul>
 <hr>
+{house_style.STAR_EN}
 <p class="dim">Something wrong, or want to correct the status of your company's postings? <a href="{claim}">Employer claim</a>, free; you can also ask us to remove your company from the index.</p>"""
     return f"""<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>OpenHire</title>

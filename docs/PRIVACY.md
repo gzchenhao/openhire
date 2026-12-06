@@ -1,7 +1,7 @@
 # OpenHire Privacy Policy
 
-_Last updated: 2026-10-19 · Applies to the `openhire` package (PyPI), the `ohp` CLI, the MCP
-server (stdio / sse / streamable-http), the Claude Desktop extension bundle, the public
+_Last updated: 2026-12-06 · Applies to the `openhire` package (PyPI), the `ohp` CLI, the MCP
+server (stdio / sse / streamable-http), the job-search commands in `skills/`, the Claude Desktop extension bundle, the public
 job snapshot published on GitHub Releases, and the hosted endpoint the maintainer runs._
 
 OpenHire is built so that it **cannot** collect personal data. This page states plainly what
@@ -19,6 +19,13 @@ repository (`tests/test_privacy.py`, `tests/test_snapshot.py`), not by promise a
 - Skill matching runs **on your machine** (`ohp init --scan` reads your files locally and
   never uploads them). Only the resulting fingerprint and non-personal search filters
   (skills, remote preference, role family, salary floor) are sent to the server.
+- The eight job-search commands (`job-setup` to `job-pay`) are instruction files that your own
+  assistant reads on your machine. Your CV (`cv.md`), the copies tailored to a posting, the
+  fit tables, the exported CV page and the dashboard page (`ohp dashboard`) are files in your
+  own folder, written by your assistant or by the `ohp` command. None of them is sent to
+  OpenHire: the tools those commands call take a job id, a company name, search filters or
+  the anonymous fingerprint, and nothing else. What your assistant itself does with a file
+  it reads for you is governed by that assistant's own provider and settings, not by us.
 
 ## 2. What the server stores and why
 

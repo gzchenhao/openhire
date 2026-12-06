@@ -2,9 +2,9 @@
   "manifest_version": "0.4",
   "name": "openhire",
   "display_name": "OpenHire — job radar",
-  "version": "0.8.80",
-  "description": "First-party job listings from employers' own ATS, with real posting dates and a ghost_score. No résumé ever leaves your machine.",
-  "long_description": "OpenHire turns Claude into a private job-search radar for AI / Infra, autonomous-driving and embodied-AI roles. It reads employers' own public ATS APIs (Greenhouse, Lever, Ashby, Beisen, Moka) — not job boards — so every listing carries the real posting date, days_open and a ghost_score that ages off the employer's timestamp, plus a direct apply link.\n\nPrivacy is structural: there is no résumé field in the protocol, matching runs on your machine, and the only user-originated value the server stores is an anonymous fingerprint. Ranking is a locked pure function of (match, freshness) — no sponsored slots.\n\nFirst start downloads the ~30 MB public snapshot (jobs/companies only). Requires Python ≥ 3.11 available to uv.",
+  "version": "0.9.0",
+  "description": "Is the job still open? Posting checks and job search read from employers' own ATS, with real posting dates. No résumé ever leaves your machine.",
+  "long_description": "OpenHire turns Claude into a private job-search desk for AI / Infra, autonomous-driving and embodied-AI roles. It reads employers' own public ATS APIs (Greenhouse, Lever, Ashby, Beisen, Moka, Workday and more), not job boards, so every listing carries the employer's real posting date and days open, plus a direct apply link. Ask whether a posting is still open and get a posting check: status, days up, what the employer published and took down in the last 30 days, the stated pay beside comparable postings, what it requires. Ask which of the postings you applied to were taken down, and stop waiting on those.\n\nPrivacy is structural: there is no résumé field in the protocol, matching runs on your machine, and the only user-originated value the server stores is an anonymous fingerprint. Ranking is a locked pure function of (match, freshness), with no sponsored slots.\n\nFirst start downloads the ~30 MB public snapshot (jobs/companies only). Requires Python ≥ 3.11 available to uv.",
   "author": {
     "name": "Howard Chen (gzchenhao)",
     "url": "https://github.com/gzchenhao"
@@ -23,7 +23,13 @@
   },
   "tools": [
     { "name": "search_jobs", "description": "Hard-filter the live index; results carry verified_at, datePosted, days_open, ghost_score and apply_channel." },
-    { "name": "get_company_info", "description": "Aggregate, anonymous trust signals for one employer (ghost_score_avg, active_jobs)." },
+    { "name": "check_posting", "description": "The posting check for one job: still open or taken down, days up, the employer's last 30 days, stated pay beside comparable postings, requirements. Facts with dates, never a verdict." },
+    { "name": "get_job", "description": "One posting with the employer's own description as the index holds it." },
+    { "name": "check_applications", "description": "Which of the postings you applied to were taken down, which are still up." },
+    { "name": "check_employer", "description": "A sourced checklist about one employer: domain age, site history, sanctions lists, scam wording." },
+    { "name": "salary_benchmark", "description": "Pay ranges employers themselves publish for comparable live postings." },
+    { "name": "read_board", "description": "Read any employer's public careers board live from its URL." },
+    { "name": "get_company_info", "description": "Aggregate, anonymous signals for one employer (active_jobs, hiring_trend)." },
     { "name": "watch_intent", "description": "Register a standing job intent under an anonymous fingerprint." },
     { "name": "check_watches", "description": "Pull matches that are new since the last check." },
     { "name": "authorize_application", "description": "Record an authorized, employer-direct application and return the employer's own apply URL. Refuses résumés." }

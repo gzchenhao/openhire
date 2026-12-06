@@ -154,3 +154,19 @@ def lang_script(title_zh: str, title_en: str) -> str:
   });}
 })();
 </script>""" % titles
+
+
+# The repository is the product's front door (0.9.0, reports/161): the two home pages list the
+# eight commands, and the seeker pages end with one line asking for a star. That line is on pages
+# a person reads. It is never in a tool result or in the server instructions, and never on the
+# 查公司 page, whose footer carries a feedback link and nothing else (tests/test_readme.py).
+REPO_URL = "https://github.com/gzchenhao/openhire"
+STAR_ZH = (f'<p class="dim">OpenHire 开源、免费。它帮到你的话，到 <a href="{REPO_URL}">GitHub 仓库</a>点一颗星：'
+           "下一个找工作的人靠它才找得到这里。</p>")
+STAR_EN = (f'<p class="dim">OpenHire is open source and free. If it helped, <a href="{REPO_URL}">star the repository on GitHub</a>: '
+           "that is how the next job seeker finds it.</p>")
+COMMANDS_ZH = (f'<li><p class="lead"><a href="{REPO_URL}/blob/main/README.zh-CN.md">八个求职命令</a></p>'
+               "<p>找岗、投前体检、看匹配、改简历、追踪投递、备面试、看薪资。装进你的 AI 助手，每个答案都来自雇主自己的系统。</p></li>")
+COMMANDS_EN = (f'<li><p class="lead"><a href="{REPO_URL}#eight-commands">Eight job-search commands</a></p>'
+               "<p>Find postings, check one before you apply, see how it fits your CV, tailor the CV, follow what you applied to, "
+               "prepare the interview, look at pay. Every answer comes from the employer's own system.</p></li>")

@@ -1,0 +1,75 @@
+# Use OpenHire from your own job-search skill or agent
+
+You maintain a job-search skill pack, a prompt collection or an agent. It evaluates postings, tailors CVs, tracks applications. What it cannot know by itself is whether the posting it is working on is still open today, because a web search returns the page as it was last fetched.
+
+OpenHire can tell it. It is an MCP server that reads employers' own hiring systems every week and keeps the dates. It is free and MIT licensed, needs no key and no account, and never receives a CV. This page is the block to paste into your skill so that it uses OpenHire when the user has it and carries on exactly as before when they do not.
+
+## What your pack gets
+
+| Your pack's step | OpenHire tool | What comes back |
+|---|---|---|
+| The user pastes a posting to evaluate | `search_jobs` (by `company` and `title`), then `check_posting` | Still up or taken down, days up, where that sits among the employer's own live postings, what the employer published and took down in the last 30 days, the stated pay beside comparable postings, the lowest degree and fewest years it requires, what to confirm before applying. Fields, plus a ready card in Chinese and English |
+| Reading the full description | `get_job` | The employer's own text as the index holds it, paged |
+| Scanning employers' careers pages | `read_board` | One employer's public board, read live: its own dates and apply links (Greenhouse, Lever, Ashby, Moka, 北森, Workable, SmartRecruiters, Workday, Rippling, Personio) |
+| "I applied and heard nothing" | `check_applications` | Which of the noted postings were taken down, which have not been seen for 30 days, which are still up |
+| Checking the company | `check_employer` | A checklist with sources: domain age, site history, ICP record, sanctions lists, scam wording in the posting |
+| Pay | `salary_benchmark` | Ranges employers themselves publish for comparable live postings, low and high ends separately |
+| New postings for a saved target | `watch_intent`, `check_watches` | What appeared since the last check |
+
+All sixteen tools are described in the [reference](reference.md#tools).
+
+## How your users add it
+
+Either is enough. Nothing here needs your pack to ship code.
+
+- Nothing to install: an MCP server of type streamable HTTP at `https://openhire-vlny.onrender.com/mcp`, no token. A free hosted copy; it sees only tool arguments.
+- On the user's machine: command `uvx`, arguments `openhire serve` (needs uv). Nothing of a search leaves the computer.
+
+## The block to paste into your skill
+
+```markdown
+## Optional: check the posting with OpenHire first
+
+If the OpenHire MCP tools are available in this session (`search_jobs`, `check_posting`), use them before you evaluate a posting or tailor a CV to it:
+
+1. Find the posting in the employer's own system: `search_jobs` with `company` and `title`. Take the `job_id` of the row that matches.
+2. Call `check_posting` with that `job_id` and show its `card` in the user's language as it is: whether the posting is still up, how long it has been up, the employer's last 30 days, the stated pay beside comparable postings, what it requires and what to confirm before applying.
+3. If the status is `closed`, say so before anything else: it is not an opening.
+4. Never pass the CV, the user's name, email, phone or any file to an OpenHire tool. They take a job id, a company name or search filters only.
+5. Report what the card says. Do not turn it into a score, and do not call a posting fake: a long time open is a measured fact, and nobody outside the employer can see the reason.
+
+If the employer is not in the index and the user has its careers-page URL, `read_board` reads that board live.
+
+If the tools are not available, skip this section and carry on. To add them, the user adds an MCP server of type streamable HTTP at https://openhire-vlny.onrender.com/mcp (no token), or runs `uvx openhire serve` on their own machine.
+```
+
+中文技能包用这一段：
+
+```markdown
+## 可选：先用 OpenHire 查一遍这个岗位
+
+如果这个会话里能调用 OpenHire 的 MCP 工具（`search_jobs`、`check_posting`），在评估岗位或按岗位改简历之前先做：
+
+1. 在雇主自己的系统里找到这个岗位：用 `company` 和 `title` 调 `search_jobs`，取匹配那一行的 `job_id`。
+2. 用这个 `job_id` 调 `check_posting`，把返回的 `card` 按用户的语言原样给出：岗位还在不在，挂了多久，这家公司近 30 天新发和下架了多少，雇主标的薪资和同类参照，启事的要求，投之前要确认什么。
+3. 状态是 `closed`（已下架）时，先说这一点：它已经不是一个在招的岗位。
+4. 不要把简历、姓名、邮箱、电话或任何文件传给 OpenHire 的工具。它们只收岗位编号、公司名和搜索条件。
+5. 体检单说什么就报什么。不要把它变成一个分数，也不要说岗位是假的：挂得久是量到的事实，原因只有雇主自己知道。
+
+雇主不在索引里、而用户有它的招聘页网址时，用 `read_board` 现读那个招聘页。
+
+工具不可用时跳过这一节，照原来的流程做。要加上它：在助手的设置里添加 MCP 服务器，类型选流式 HTTP，地址 https://openhire-vlny.onrender.com/mcp ，不用令牌；或者在用户自己的电脑上运行 `uvx openhire serve`。
+```
+
+## What it covers, and what it does not
+
+- Employers' own hiring systems and career sites, not job boards: AI infrastructure, autonomous driving, embodied AI and robotics in the US, Europe and China, plus Hong Kong finance middle and back office as a pilot. The live counts and their dates are in [numbers.json](numbers.json).
+- Employers whose postings sit behind an access control (Feishu Recruitment, BOSS直聘 only) are not read. `list_portals` returns their own careers pages instead.
+- The public index is refreshed weekly; `refresh_index` re-reads one employer on request.
+- It never applies for the user, never takes a CV, and its ranking cannot be bought. Those three are enforced by tests in the repository.
+
+## Credit
+
+None is required. If you want one line for your README: "Posting status and dates from employers' own hiring systems, read by [OpenHire](https://github.com/gzchenhao/openhire)."
+
+Questions, or a tool your pack needs that is not here: open an issue at https://github.com/gzchenhao/openhire/issues.

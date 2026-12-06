@@ -39,6 +39,9 @@ mcp = FastMCP(
         "one, models repeat the same strings; reuse a key the user saved). Matching happens on the client. Use search_jobs to hard-filter "
         "the live index (results carry verified_at, ghost_score and apply_channel); "
         "get_job for one posting's full description from the index (quote it, add nothing); "
+        "check_posting for the 岗位体检单 of one posting (still there, how long up beside the employer's other postings, "
+        "the employer's last 30 days, stated pay beside comparable postings, requirements, what to confirm, what nobody "
+        "can see): print its card as it is, never add a verdict; "
         "get_company_info for aggregate trust signals; watch_intent to register a standing "
         "intent; check_watches to pull new hits; manage_watch to list, change or delete a watch; authorize_application to record an "
         "authorized, employer-direct application; read_board to read any employer's public "
@@ -83,7 +86,7 @@ mcp = FastMCP(
         "offered or not_offered is the posting's own sentence, null means it does not say, so they ask "
         "the recruiter; never guess an employer's visa policy. "
         "When the user is about to apply, check both questions before they click: is the posting "
-        "still open (dates_in_words, check_before_apply) and is the company real (check_employer "
+        "still open (check_posting prints the whole card) and is the company real (check_employer "
         "with the job_id); the before_apply prompt walks it. When the user says they applied and "
         "heard nothing, or asks whether a company is still hiring for a role they applied to, "
         "follow those postings with check_applications (add_job_ids) and tell them which ones "
@@ -563,6 +566,50 @@ def get_job(job_id: str, max_chars: int = 8000, offset: int = 0) -> dict:
     with session_scope() as s:
         try:
             return service.get_job(s, job_id, max_chars=max_chars, offset=offset)
+        except OpenHireError as e:
+            return e.as_dict()
+
+
+@mcp.tool(
+    title="Check one posting",
+    annotations=ToolAnnotations(title="Check one posting", readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+)
+def check_posting(job_id: str) -> dict:
+    """岗位体检单: everything this index has measured about one posting, in one call.
+
+    Use it when the user is about to apply, asks "is this one still open", "how long has it
+    been up", "is this company hiring or cutting", or pastes a posting they are weighing.
+    Take job_id from search_jobs, check_watches or check_applications (for a posting the
+    user names by company and title, find it with search_jobs first).
+
+    Returns the facts and a ready card. `card.zh` / `card.en` is Markdown with seven fixed
+    sections: (1) is it still there (live, closed, or not seen for 30 days); (2) how long it
+    has been up, beside the same employer's other live postings (their median days open and
+    the share this one has outlasted), republish count, the same role in other cities;
+    (3) what the employer's own system shows for the last 30 days (published, the 30 days
+    before, taken down); (4) the pay the employer states, beside what comparable live
+    postings state (family, level, sector, same currency; no quantiles under 20 postings);
+    (5) what it asks for (lowest required degree, fewest years, hiring track, the posting's
+    own sentence on visas); (6) what to confirm before applying; (7) what nobody can see
+    (whether the employer read the application, headcount, why a posting stays up).
+
+    Print the card in the user's language as it is: do not reorder it, do not add a score, a
+    verdict or advice to apply or not, and do not call a posting fake, a ghost or 僵尸岗. A
+    long time open is a measured fact; why is listed under what nobody can see. For the
+    company-level checks (domain age, ICP record, company register, sanctions lists) follow
+    with check_employer and the same job_id. Read-only: no fetch, nothing stored, nothing
+    about the user.
+
+    Args:
+        job_id: e.g. "waymo:8418200", from another tool's result.
+    """
+    _await_index()
+    if (preparing := _preparing()):
+        return {"job_id": job_id, **preparing}
+    from . import cards
+    with session_scope() as s:
+        try:
+            return cards.check_posting(s, job_id)
         except OpenHireError as e:
             return e.as_dict()
 
@@ -1221,7 +1268,7 @@ def _refuse_undeclared_arguments(tool_name: str) -> None:
     )
 
 
-for _name in ("authorize_application", "watch_intent", "add_employer", "list_portals", "check_applications", "get_job"):
+for _name in ("authorize_application", "watch_intent", "add_employer", "list_portals", "check_applications", "get_job", "check_posting"):
     _refuse_undeclared_arguments(_name)
 
 

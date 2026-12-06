@@ -1,6 +1,6 @@
 {
   "name": "openhire",
-  "description": "OpenHire: let your AI assistant find jobs straight from employers' own systems, résumé never leaving your machine.",
+  "description": "OpenHire: let your AI assistant find jobs straight from employers' own systems, résumé never leaving your machine. Eight job-search commands: check whether a posting is still open before you apply, fit, tailor, track, interview, pay.",
   "owner": {
     "name": "gzchenhao",
     "url": "https://github.com/gzchenhao"
@@ -9,8 +9,8 @@
     {
       "name": "openhire",
       "source": "./",
-      "description": "OpenHire: let your AI assistant find jobs straight from employers' own systems, résumé never leaving your machine. HR roles have their own family; mainland-China mirror; free job-search checklist.",
-      "version": "0.8.80",
+      "description": "OpenHire: let your AI assistant find jobs straight from employers' own systems, résumé never leaving your machine. Eight job-search commands: check whether a posting is still open before you apply, fit, tailor, track, interview, pay.",
+      "version": "0.9.0",
       "author": {
         "name": "gzchenhao",
         "url": "https://github.com/gzchenhao"

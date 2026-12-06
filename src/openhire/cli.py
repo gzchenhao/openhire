@@ -635,6 +635,90 @@ def _print_check_results(res: dict) -> None:
 
 
 # --- check-company --------------------------------------------------------------
+@app.command(name="card", rich_help_panel=FIND_PANEL)
+def card(
+    job_id: str = typer.Argument(..., help="A job id from search, e.g. waymo:8418200."),
+    lang: str = typer.Option("zh", "--lang", help="zh or en."),
+    html_out: str = typer.Option(None, "--html", help="Also write the card as a self-contained web page to this file (open it, print to PDF, share it)."),
+    as_json: bool = typer.Option(False, "--json", help="Print the raw facts as JSON."),
+) -> None:
+    """岗位体检单: everything measured about one posting (still there, how long up, the employer's last 30 days, pay, requirements). Never a verdict."""
+    import json as _json
+    from pathlib import Path as _Path
+
+    from . import cards
+
+    if lang not in ("zh", "en"):
+        console.error("ERR_BAD_QUERY", "--lang must be zh or en.")
+        raise typer.Exit(2)
+    init_db()
+    with session_scope() as s:
+        try:
+            res = cards.check_posting(s, job_id)
+        except OpenHireError as e:
+            if as_json:
+                print(_json.dumps(e.as_dict(), ensure_ascii=False))
+            else:
+                console.error(e.code, e.message)
+            raise typer.Exit(2)
+    if html_out:
+        _Path(html_out).write_text(cards.render_html(res, lang), encoding="utf-8")
+    if as_json:
+        print(_json.dumps(res, ensure_ascii=False, indent=2, default=str))
+        return
+    print(res["card"][lang])
+    if html_out:
+        console.note(f"网页版已写入 {html_out}（本机文件，没有上传到任何地方）")
+
+
+@app.command(name="dashboard", rich_help_panel=FIND_PANEL)
+def dashboard_cmd(
+    fingerprint: str = typer.Option(None, "--fingerprint", help="The anonymous fingerprint your assistant uses for watches and noted postings. Default: the only one in this machine's index, or this CLI's own."),
+    out: str = typer.Option(None, "--out", help="Where to write the page. Default: dashboard.html in the OpenHire home folder."),
+    lang: str = typer.Option("zh", "--lang", help="zh or en."),
+    open_it: bool = typer.Option(False, "--open", help="Open the page in the browser when done."),
+) -> None:
+    """求职看板: one local page with the postings you applied to (still up or taken down) and your watches. Nothing is uploaded."""
+    from pathlib import Path as _Path
+
+    from . import dashboard
+    from .config import CLIENT_HOME
+
+    if lang not in ("zh", "en"):
+        console.error("ERR_BAD_QUERY", "--lang must be zh or en.")
+        raise typer.Exit(2)
+    init_db()
+    with session_scope() as s:
+        fp = (fingerprint or "").strip()
+        if not fp:
+            known = dashboard.known_fingerprints(s)
+            mine = client.load_fingerprint()
+            if len(known) == 1:
+                fp = known[0]
+            elif mine is not None and (mine.id in known or not known):
+                fp = mine.id
+            elif not known:
+                fp = client.load_or_create_fingerprint().id
+            else:
+                console.error("ERR_BAD_QUERY", "This index holds several fingerprints; pass one with --fingerprint: " + ", ".join(known[:10]))
+                raise typer.Exit(2)
+        try:
+            data = dashboard.build(s, fp)
+        except OpenHireError as e:
+            console.error(e.code, e.message)
+            raise typer.Exit(2)
+    target = _Path(out) if out else _Path(CLIENT_HOME) / "dashboard.html"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(dashboard.render_html(data, lang), encoding="utf-8")
+    c = data["applications"]["counts"]
+    console.ok(f"看板已写入 {target}")
+    console.out(f"记下的岗位 {c['total']} 条（在架 {c['open']}，已下架 {c['closed']}，30 天没出现 {c['not_verified_recently']}）· 盯岗 {len(data['watches'])} 个")
+    console.note("本机文件，没有上传到任何地方；生成它不会消耗盯岗的「新出现」列表")
+    if open_it:
+        import webbrowser
+        webbrowser.open(target.resolve().as_uri())
+
+
 @app.command(name="check-company", rich_help_panel=FIND_PANEL)
 def check_company(
     company: str = typer.Argument(None, help="Employer id or any part of the name, either language."),

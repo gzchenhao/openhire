@@ -1,8 +1,8 @@
 {
   "name": "openhire",
   "displayName": "OpenHire",
-  "version": "0.8.80",
-  "description": "Job postings read straight from employers' own ATS APIs (Greenhouse, Lever, Ashby, 北森 Beisen, Moka) with the employer's real posting date, days open and a direct apply link. AI infra, autonomous driving and embodied AI, US/EU/China. HR and recruiting roles have their own family; works from mainland China through a CNB mirror; free job-search checklist with anti-scam steps. Your résumé never leaves your machine. Starts `uvx openhire@latest serve`; needs uv.",
+  "version": "0.9.0",
+  "description": "Eight job-search commands that bring their own data: set up a search, scan what is new, check a posting before you apply (still open? how long? what did the employer publish and take down lately?), see how it fits your CV, tailor the CV, track what you applied to, prepare the interview, look at pay. Every answer is read from employers' own hiring systems (Greenhouse, Lever, Ashby, 北森 Beisen, Moka, Workday and more) with the employer's real posting date. AI infra, autonomous driving and embodied AI across US/EU/China; works from mainland China through a CNB mirror. Your résumé never leaves your machine. Starts `uvx openhire serve`; needs uv.",
   "author": {
     "name": "gzchenhao",
     "url": "https://github.com/gzchenhao"
@@ -11,17 +11,20 @@
   "repository": "https://github.com/gzchenhao/openhire",
   "license": "MIT",
   "keywords": [
-    "jobs",
-    "careers",
-    "recruiting",
-    "ats",
-    "greenhouse",
-    "lever",
     "ashby",
-    "beisen",
-    "moka",
+    "ats",
     "autonomous-driving",
+    "beisen",
+    "careers",
     "embodied-ai",
-    "mcp"
+    "greenhouse",
+    "job-search",
+    "jobs",
+    "lever",
+    "mcp",
+    "moka",
+    "recruiting",
+    "resume",
+    "skills"
   ]
 }

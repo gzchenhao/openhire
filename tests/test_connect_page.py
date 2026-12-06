@@ -16,8 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PAGE = (ROOT / "docs" / "connect.html").read_text(encoding="utf-8")
 
 
-def _readme_block(start: str) -> list[str]:
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+def _readme_block(start: str, name: str = "README.md") -> list[str]:
+    readme = (ROOT / name).read_text(encoding="utf-8")
     block = readme.split("```text\n" + start, 1)[1].split("```", 1)[0]
     return [line for line in (start + block).splitlines() if line.strip()]
 
@@ -35,7 +35,7 @@ def test_served_identical_to_docs_and_linked_from_both_homes():
 
 
 def test_carries_the_one_block_prompts_verbatim_from_the_readme():
-    for line in _readme_block("帮我装一个 MCP 服务"):
+    for line in _readme_block("帮我装一个 MCP 服务", "README.zh-CN.md"):       # the Chinese README since 0.9.0
         assert line in PAGE, line
     for line in _readme_block("Install an MCP server for me"):
         assert line in PAGE, line

@@ -185,12 +185,3 @@ def test_local_workflow_keeps_the_cv_on_the_machine_and_gives_no_verdict(name, l
     listed = {p.name: p for p in asyncio.run(mcp.list_prompts())}
     for a in listed[name].arguments or []:
         assert a.name in ("job", "focus"), f"{name} takes {a.name}: a template must never take CV text"
-
-
-def test_the_plugin_skill_carries_the_same_rule():
-    from pathlib import Path
-    skill = (Path(__file__).resolve().parents[1] / "skills" / "openhire-job-search" / "SKILL.md").read_text(encoding="utf-8")
-    assert skill.startswith("---\nname: openhire-job-search\n")
-    assert "Never pass the CV" in skill and "never fabricate" in skill.lower()
-    assert "never send" in skill.lower() or "never you" in skill.lower()
-    assert "—" not in skill
