@@ -30,6 +30,11 @@ on:
     workflows: [Release]
     types: [completed]
   workflow_dispatch:
+    inputs:
+      check_only:
+        description: "Only check the hosted endpoint (healthz, /mcp, the public pages). No deploy."
+        type: boolean
+        default: false
   schedule:
     - cron: "17 3 * * *"
     - cron: "*/10 * * * *"
@@ -39,7 +44,7 @@ env:
 
 jobs:
   deploy:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
+    if: (github.event_name == 'workflow_dispatch' && !inputs.check_only) || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     # Two releases minutes apart (0.8.24 and 0.8.25 on 2026-10-21) each started a deploy run;
     # both asked Render for their own commit and each waited for its own version, so the
@@ -182,15 +187,12 @@ jobs:
 
       - name: The two public pages answer (a third-party site links to /check-company)
         if: steps.gate.outputs.target != 'none'
-        run: |
-          curl -fsS --max-time 60 "$HOSTED_URL/check-company?from=earlytip" | grep -q "<title>查公司</title>"
-          curl -fsS --max-time 60 "$HOSTED_URL/checklist" | grep -q "求职清单"
-          curl -fsS --max-time 60 "$HOSTED_URL/check-company.json" | python3 -c "import json,sys;d=json.load(sys.stdin);assert d['schema']==1 and d['title']=='查公司'"
-          curl -fsS --max-time 60 "$HOSTED_URL/connect" | grep -q "连接向导"
-          echo "pages ok"
+        # A 5xx is asked again before it counts: a free host refuses for a moment right after
+        # it switches versions (run 47622918175, 0.9.0: one 503 here, seconds after /mcp answered).
+        run: python3 scripts/hosted_pages_check.py "$HOSTED_URL"
 
   health:
-    if: github.event_name == 'schedule' && github.event.schedule == '17 3 * * *' && vars.HOSTED_URL != ''
+    if: ((github.event_name == 'schedule' && github.event.schedule == '17 3 * * *') || (github.event_name == 'workflow_dispatch' && inputs.check_only)) && vars.HOSTED_URL != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -203,11 +205,7 @@ jobs:
       - name: /mcp answers initialize and tools/list
         run: python3 scripts/hosted_mcp_check.py "$HOSTED_URL"
       - name: The two public pages answer
-        run: |
-          curl -fsS --max-time 90 "$HOSTED_URL/check-company" | grep -q "<title>查公司</title>"
-          curl -fsS --max-time 90 "$HOSTED_URL/checklist" | grep -q "求职清单"
-          curl -fsS --max-time 90 "$HOSTED_URL/check-company.json" | python3 -c "import json,sys;d=json.load(sys.stdin);assert d['schema']==1 and d['title']=='查公司'"
-          curl -fsS --max-time 90 "$HOSTED_URL/connect" | grep -q "连接向导"
+        run: python3 scripts/hosted_pages_check.py "$HOSTED_URL"
 
   warm:
     if: github.event_name == 'schedule' && github.event.schedule == '*/10 * * * *' && vars.HOSTED_URL != ''
