@@ -41,7 +41,7 @@ irm https://astral.sh/uv/install.ps1 | iex          # Windows PowerShell
 { "mcpServers": { "openhire": { "command": "uvx", "args": ["openhire@latest", "serve"] } } }
 ```
 
-First start downloads a ~30 MB index in the background; searches fill in within a few minutes.
+First start downloads a ~60 MB index in the background; searches fill in within a few minutes.
 
 > **Stuck? Run `ohp doctor`.** It checks the three things that all look identical from the
 > chat window — `uv` missing, no index yet, server configured but not enabled — and reads
@@ -130,7 +130,7 @@ ohp serve --transport streamable-http --port 8000      # 本机 http://127.0.0.1
 （Cherry Studio、Chatbox、Cline、腾讯 WorkBuddy、TRAE 都行），再把上面那段 `uvx` 配置填进该客户端的
 MCP 设置即可；Cherry Studio 里是「设置 → MCP 服务器 → 添加 → 类型 STDIO，命令 `uvx`，参数 `openhire@latest serve`」。
 
-> First start downloads the ~30 MB public snapshot (jobs/companies only) — give it a moment.
+> First start downloads the ~60 MB public snapshot (jobs/companies only) — give it a moment.
 > To refresh later run `ohp bootstrap --force` or `ohp ingest`. On Windows Claude Desktop from
 > the Microsoft Store, the config is under `…\Packages\<Claude package>\LocalCache\Roaming\Claude\`.
 >

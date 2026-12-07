@@ -161,3 +161,20 @@ def test_privacy_policy_names_the_assistant_as_the_reader():
     assert "Your assistant is the one that reads the CV" in pol
     assert "a cloud assistant processes its text on its provider's servers" in pol
     assert "before\n  the first read" in pol or "before the first read" in pol.replace("\n  ", " ")
+
+
+def test_the_stated_download_size_is_the_current_one():
+    """The public snapshot was 63 MB on 2026-11-30 (58.9 MB on 11-16); the READMEs, the reference
+    and two messages still said 30 MB. One figure everywhere; change them together."""
+    places = {
+        "README.md": "about 60 MB",
+        "README.zh-CN.md": "约 60 MB",
+        "docs/reference.md": "~60 MB",
+        "src/openhire/cli.py": "约 60MB",
+        "src/openhire/service.py": "~60 MB",
+    }
+    for rel, said in places.items():
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        assert said in text, rel
+        assert "30 MB" not in text and "30MB" not in text, rel
+

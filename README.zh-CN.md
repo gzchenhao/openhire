@@ -55,7 +55,7 @@
 { "mcpServers": { "openhire": { "command": "uvx", "args": ["openhire@latest", "serve"] } } }
 ```
 
-电脑上要有 [uv](https://docs.astral.sh/uv/)。第一次启动时服务器自己下载公开索引（约 30 MB）。Claude Desktop 可以到[最新发布页](https://github.com/gzchenhao/openhire/releases/latest)下载 `.mcpb` 文件，双击安装，不用终端。豆包走本机 HTTP 端口，DeepSeek 经 Cherry Studio、Chatbox 这类支持 MCP 的客户端，腾讯 WorkBuddy 写 `~/.workbuddy/mcp.json`。
+电脑上要有 [uv](https://docs.astral.sh/uv/)。第一次启动时服务器自己下载公开索引（约 60 MB）。Claude Desktop 可以到[最新发布页](https://github.com/gzchenhao/openhire/releases/latest)下载 `.mcpb` 文件，双击安装，不用终端。豆包走本机 HTTP 端口，DeepSeek 经 Cherry Studio、Chatbox 这类支持 MCP 的客户端，腾讯 WorkBuddy 写 `~/.workbuddy/mcp.json`。
 
 不确定自己该走哪一步？[连接向导](https://openhire-vlny.onrender.com/connect)先问你用哪个助手（ChatGPT、Claude、豆包、DeepSeek、Cursor、腾讯 WorkBuddy、VS Code），只给那一种的步骤。每个助手的配置写在[参考文档（英文）](https://github.com/gzchenhao/openhire/blob/main/docs/reference.md#works-with)里。
 

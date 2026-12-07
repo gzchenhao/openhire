@@ -1498,7 +1498,7 @@ def bootstrap(
         console.out("  · 无账号 · 无登录 · 简历/任何 PII 不参与")
     else:
         console.out("将执行（快照模式）：")
-        console.out("  · 下载一份公开职位数据快照（约 30MB · 仅 jobs/companies · 无任何用户数据）")
+        console.out("  · 下载一份公开职位数据快照（约 60MB · 仅 jobs/companies · 无任何用户数据）")
         console.out("  · 随后就地增量抓取一次，把 verified_at / 下线状态刷新到最新")
         console.out("  · 无账号 · 无登录 · 简历/任何 PII 不参与")
     if not console.confirm("开始", assume_yes=yes):
