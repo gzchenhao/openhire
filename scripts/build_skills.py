@@ -25,7 +25,7 @@ This skill uses the OpenHire MCP tools (`search_jobs`, `check_posting` and the o
 
 Do not put a web search in a tool's place. A search result is a photo of a page, often an old one; it cannot say whether a posting is still up today.
 
-Answer in the language the user writes in.
+Answer in the language the user writes in. When the message gives no language to go by (only a job id or a link), use the language of `openhire/profile.md`; with no profile, the language the posting is written in.
 """
 
 RULES = """## Two rules that never bend

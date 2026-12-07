@@ -156,3 +156,12 @@ def test_contact_details_can_stay_out_of_the_cv():
     tailor = (ROOT / "skills" / "job-tailor" / "SKILL.md").read_text(encoding="utf-8")
     assert "do not ask for them" in tailor and "（电话 · 邮箱：导出后自己填）" in tailor
     assert "delete them from `cv.md` first" in build_skills.CV_NOTICE
+
+
+def test_a_bare_job_id_still_gets_an_answer_in_the_right_language():
+    """Local test 2026-12-07: `/openhire:job-fit <job_id>` for a Chinese posting was answered in
+    English, because the message carried no language. The profile, then the posting, decides."""
+    for name in build_skills.SKILLS:
+        text = (ROOT / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
+        assert "only a job id or a link" in text and "the language the posting is written in" in text, name
+
