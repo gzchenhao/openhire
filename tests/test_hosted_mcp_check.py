@@ -106,3 +106,76 @@ def test_a_wrong_answer_is_not_asked_again(monkeypatch, quiet):
     monkeypatch.setattr(mcp, "_post", post)
     assert mcp.main(["x", "https://example.test"]) == 1
     assert state["calls"].count("check_watches") == 1 and quiet == []
+
+
+# --- how long a search takes on the real host (--timings) --------------------------------
+# The host has a tenth of a core and the sessions that write this code cannot reach it, so
+# the only real number comes from this script on a runner (reports/164).
+
+def _with_searches(post, answers: dict):
+    """Wrap a fake /mcp so that search_jobs answers from `answers`, keyed by which filter the
+    call carries: a dict is the tool's result, an int an HTTP status, an exception is raised."""
+    seen = []
+
+    def wrapped(url, payload, protocol=None, timeout=90):
+        if (payload.get("params") or {}).get("name") != "search_jobs":
+            return post(url, payload, protocol)
+        arguments = payload["params"]["arguments"]
+        seen.append((arguments, timeout))
+        out = answers["entry" if arguments.get("entry_level") else "skill"]
+        if isinstance(out, BaseException):
+            raise out
+        return (out, "gone") if isinstance(out, int) else (200, _tool(out))
+
+    return wrapped, seen
+
+
+def test_timings_are_asked_only_when_asked_for(monkeypatch, quiet, capsys):
+    post, state = _server([None])
+    wrapped, seen = _with_searches(post, {"skill": {"matched": 7}, "entry": {"matched": 3}})
+    monkeypatch.setattr(mcp, "_post", wrapped)
+    assert mcp.main(["x", "https://example.test"]) == 0
+    assert seen == [] and "search_jobs" not in capsys.readouterr().out
+
+
+def test_timings_print_the_seconds_and_the_count_of_each_search(monkeypatch, quiet, capsys):
+    post, _ = _server([None])
+    wrapped, seen = _with_searches(post, {"skill": {"matched": 7}, "entry": {"matched": 3}})
+    monkeypatch.setattr(mcp, "_post", wrapped)
+    assert mcp.main(["x", "https://example.test", "--timings"]) == 0
+    out = capsys.readouterr().out
+    assert "search_jobs (by skill) answered in" in out and "7 postings match" in out
+    assert "search_jobs (entry level) answered in" in out and "3 postings match" in out
+    # One search that reads no description and one that filters on the text; each is given
+    # longer than an ordinary call, because the slow state is what this is here to show.
+    assert [bool(a.get("entry_level")) for a, _ in seen] == [False, True]
+    assert all(timeout == 180.0 for _, timeout in seen)
+    # The version is still a positional argument when the flag comes first.
+    assert mcp.main(["x", "--timings", "https://example.test", "9.9.9"]) == 0
+
+
+def test_a_slow_or_failing_search_is_reported_and_never_fails_the_check(monkeypatch, quiet, capsys):
+    post, _ = _server([None])
+    wrapped, _ = _with_searches(post, {"skill": 502, "entry": TimeoutError("timed out")})
+    monkeypatch.setattr(mcp, "_post", wrapped)
+    assert mcp.main(["x", "https://example.test", "--timings"]) == 0
+    out = capsys.readouterr().out
+    assert "search_jobs (by skill): HTTP 502" in out
+    assert "search_jobs (entry level): no answer within" in out and "TimeoutError" in out
+
+
+def test_no_timings_on_a_host_that_already_failed_the_check(monkeypatch, quiet, capsys):
+    post, _ = _server([_tool({"results": [{"watch_id": "w_other"}]})])
+    wrapped, seen = _with_searches(post, {"skill": {"matched": 7}, "entry": {"matched": 3}})
+    monkeypatch.setattr(mcp, "_post", wrapped)
+    assert mcp.main(["x", "https://example.test", "--timings"]) == 1
+    assert seen == []
+
+
+def test_the_workflow_times_searches_only_on_a_manual_run_that_asks():
+    steps = (ROOT / ".github" / "workflows" / "deploy-hosted.yml").read_text(encoding="utf-8")
+    assert "${{ inputs.timings && '--timings' || '' }}" in steps
+    # The deploy's own check and the daily one do not: on a host whose snapshot has no stored
+    # answers for the running rules the timed search costs it minutes of its tenth of a core.
+    assert steps.count("--timings") == 1
+    assert "timings:\n        description:" in steps and steps.count("default: false") == 2

@@ -35,6 +35,10 @@ on:
         description: "Only check the hosted endpoint (healthz, /mcp, the public pages). No deploy."
         type: boolean
         default: false
+      timings:
+        description: "With check_only: also time two searches on the host and print the seconds."
+        type: boolean
+        default: false
   schedule:
     - cron: "17 3 * * *"
     - cron: "*/10 * * * *"
@@ -203,7 +207,9 @@ jobs:
           echo "$body"
           echo "$body" | grep -q "\"version\": *\"$v\"" || { echo "hosted endpoint is not answering as $v"; exit 1; }
       - name: /mcp answers initialize and tools/list
-        run: python3 scripts/hosted_mcp_check.py "$HOSTED_URL"
+        # `timings` (manual runs only) adds two timed searches: the one way to learn how long
+        # a search takes on the real host, which a cloud session cannot reach (reports/164).
+        run: python3 scripts/hosted_mcp_check.py "$HOSTED_URL" ${{ inputs.timings && '--timings' || '' }}
       - name: The two public pages answer
         run: python3 scripts/hosted_pages_check.py "$HOSTED_URL"
 

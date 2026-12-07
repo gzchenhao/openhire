@@ -1,7 +1,7 @@
 """Ask a hosted OpenHire endpoint what every MCP client asks first: initialize, then tools/list,
 then one watch_intent / check_watches round trip.
 
-Usage: python3 scripts/hosted_mcp_check.py <base-url> [expected-version]
+Usage: python3 scripts/hosted_mcp_check.py <base-url> [expected-version] [--timings]
 
 Exit 0 when initialize and tools/list answer 200 with the server's own name (and the
 expected version, if given), the tool list carries search_jobs, and a throwaway watch can be
@@ -10,6 +10,8 @@ the daily check, because /healthz can be green while /mcp refuses every client: 
 Render answered 421 Misdirected Request to all of them (2026-10-20), and until 0.8.29 every
 watch_intent on the host failed because the bootstrapped index had no watches table
 (reports/098). Standard library only, so it runs on a bare runner.
+
+With --timings it also asks two searches and prints how long each took (see `timings`).
 """
 
 from __future__ import annotations
@@ -22,14 +24,14 @@ import urllib.request
 PROTOCOL = "2025-06-18"
 
 
-def _post(url: str, payload: dict, protocol: str | None = None) -> tuple[int, str]:
+def _post(url: str, payload: dict, protocol: str | None = None, timeout: float = 90) -> tuple[int, str]:
     headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
                "User-Agent": "openhire-deploy-check"}
     if protocol:
         headers["MCP-Protocol-Version"] = protocol
     req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=90) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.status, r.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode("utf-8", "replace")
@@ -76,11 +78,11 @@ def check(base: str, expected_version: str | None = None) -> list[str]:
 NO_RESULT = "no result in the answer"
 
 
-def _call(url: str, id_: int, name: str, arguments: dict) -> tuple[int, dict | None]:
+def _call(url: str, id_: int, name: str, arguments: dict, timeout: float | None = None) -> tuple[int, dict | None]:
     """tools/call, with the tool's own result dict (structuredContent, or the JSON text).
     A 200 that carries no result dict leaves its raw body in `_call.raw[name]`."""
-    status, body = _post(url, {"jsonrpc": "2.0", "id": id_, "method": "tools/call",
-                               "params": {"name": name, "arguments": arguments}}, PROTOCOL)
+    payload = {"jsonrpc": "2.0", "id": id_, "method": "tools/call", "params": {"name": name, "arguments": arguments}}
+    status, body = _post(url, payload, PROTOCOL) if timeout is None else _post(url, payload, PROTOCOL, timeout)
     _call.raw[name] = body[:300]
     if status != 200:
         return status, None
@@ -146,6 +148,42 @@ def _watch_round_trip(url: str) -> list[str]:
     return []
 
 
+# How long a search takes on the real host. Nothing else can say: the host has a tenth of a
+# core, and the sessions that write this code cannot reach it, so a number measured anywhere
+# else is a guess (the memory limit went unmeasured the same way until it was hit,
+# reports/163). The first is a search that reads no description. The second filters on what
+# a posting's text says (pipeline/text_rules.py): seconds when the snapshot carries stored
+# answers for the running rules, minutes when it does not (reports/164). Asked only with
+# --timings, because on a host in that second state the search keeps its one tenth of a core
+# busy long after this script has stopped waiting.
+TIMED_SEARCHES = (
+    ("by skill", {"skills": ["python"], "limit": 5, "envelope": True}),
+    ("entry level", {"entry_level": True, "limit": 5, "envelope": True}),
+)
+
+
+def timings(base: str, timeout_s: float = 180.0) -> list[str]:
+    """One line per timed search: how long the answer took and how many postings matched, or
+    that none came within `timeout_s`. Evidence for the log, never a reason to fail."""
+    import time
+
+    url = base.rstrip("/") + "/mcp"
+    lines = []
+    for n, (label, arguments) in enumerate(TIMED_SEARCHES):
+        started = time.monotonic()
+        try:
+            status, payload = _call(url, 10 + n, "search_jobs", arguments, timeout_s)
+        except (TimeoutError, urllib.error.URLError, OSError) as e:
+            lines.append(f"{url}: search_jobs ({label}): no answer within {time.monotonic() - started:.0f} s ({type(e).__name__})")
+            continue
+        took = time.monotonic() - started
+        if status != 200 or payload is None:
+            lines.append(f"{url}: search_jobs ({label}): HTTP {status} after {took:.1f} s, body {_call.raw.get('search_jobs')!r}")
+        else:
+            lines.append(f"{url}: search_jobs ({label}) answered in {took:.1f} s, {_find(payload, 'matched')} postings match")
+    return lines
+
+
 def wait_ready(base: str, timeout_s: float = 240.0) -> None:
     """Wait until /healthz reports a non-empty index. A free Render instance that was asleep
     downloads the snapshot on wake; checking /mcp in that window answered 503 once
@@ -165,8 +203,10 @@ def wait_ready(base: str, timeout_s: float = 240.0) -> None:
 
 
 def main(argv: list[str]) -> int:
+    want_timings = "--timings" in argv
+    argv = [a for a in argv if a != "--timings"]
     if len(argv) < 2:
-        print(__doc__.strip().splitlines()[2])
+        print(__doc__.strip().splitlines()[3])
         return 2
     wait_ready(argv[1])
     problems = check(argv[1], argv[2] if len(argv) > 2 else None)
@@ -179,6 +219,9 @@ def main(argv: list[str]) -> int:
         problems = check(argv[1], argv[2] if len(argv) > 2 else None)
     for p in problems:
         print(p)
+    if want_timings and not problems:
+        for line in timings(argv[1]):
+            print(line)
     try:
         # The anonymous copy counts (docs/PRIVACY.md section 3), printed so they outlive the
         # free host's restarts in the Actions log. Never a reason to fail the check.
