@@ -582,10 +582,11 @@ wheels = [
 
 [[package]]
 name = "openhire"
-version = "0.9.4"
+version = "0.9.5"
 source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
+    { name = "anyio" },
     { name = "apscheduler" },
     { name = "httpx" },
     { name = "mcp" },
@@ -609,6 +610,7 @@ postgres = [
 [package.metadata]
 requires-dist = [
     { name = "anthropic", specifier = ">=0.39" },
+    { name = "anyio", specifier = ">=4" },
     { name = "apscheduler", specifier = ">=3.10" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "mcp", specifier = ">=1.2.0,<2" },

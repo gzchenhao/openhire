@@ -8,6 +8,7 @@ transport-agnostic `service` layer; OpenHireError is surfaced as a structured
 
 from __future__ import annotations
 
+import functools
 import os
 import sys
 import concurrent.futures
@@ -15,6 +16,7 @@ import threading
 import time
 from typing import Any
 
+import anyio
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.utilities.func_metadata import FuncMetadata
 from mcp.types import ToolAnnotations
@@ -1270,6 +1272,53 @@ def _refuse_undeclared_arguments(tool_name: str) -> None:
 
 for _name in ("authorize_application", "watch_intent", "add_employer", "list_portals", "check_applications", "get_job", "check_posting"):
     _refuse_undeclared_arguments(_name)
+
+
+# --- a tool call never holds the event loop --------------------------------------
+# Every tool above is a plain function, and the SDK calls a plain tool function right
+# on the event loop. So while one search ran, the server answered nothing else: not
+# another client, not the host's health check. On the hosted endpoint (a tenth of a
+# CPU core) a search that took over twenty seconds had its response cut and the host
+# answered 503 afterwards (reports/165, run 47878165767: the entry-level search came
+# back HTTP 200 with an empty body after 22.8 s). Memory was not it: the same calls
+# peak at 106 MB here.
+#
+# Each registered tool is therefore handed to a worker thread, and the loop only waits
+# for it. One call runs at a time, exactly as before, so nothing that relied on calls
+# not overlapping (the idempotent authorize_application, the 15-minute board cache, the
+# refresh throttle) has a new race to think about; what changes is that the loop keeps
+# answering while a call runs. The lock is a threading one on purpose: a module-level
+# asyncio lock binds to the first loop that waits on it (tests/test_per_loop_semaphore).
+# The module-level functions stay plain, so tests and the CLI call them as they always
+# did.
+_TOOL_TURN = threading.Lock()
+
+
+def _off_the_loop(fn):
+    @functools.wraps(fn)
+    async def call(**arguments):
+        def one_at_a_time():
+            with _TOOL_TURN:
+                return fn(**arguments)
+
+        return await anyio.to_thread.run_sync(one_at_a_time)
+
+    return call
+
+
+def _move_tools_off_the_loop() -> list[str]:
+    """Wrap every plain tool function; returns the names it wrapped."""
+    moved = []
+    for tool in mcp._tool_manager.list_tools():
+        if tool.is_async:
+            continue
+        tool.fn = _off_the_loop(tool.fn)
+        tool.is_async = True
+        moved.append(tool.name)
+    return moved
+
+
+_move_tools_off_the_loop()
 
 
 _INDEX_READY = threading.Event()
