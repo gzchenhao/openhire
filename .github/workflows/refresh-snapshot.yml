@@ -179,3 +179,12 @@ jobs:
           tr -d '\n' < bootstrap.log | grep -qE "龄 [01] 天前" \
             || { echo "::error::bootstrap did not report a fresh snapshot"; exit 1; }
           echo "new-user bootstrap reported a snapshot 0-1 days old"
+
+      # The hosted endpoint runs on 512 MB. Until 0.9.3 every search loaded the whole live
+      # index, and the index outgrew the host without anything measuring it (reports/163).
+      # This starts the server the hosted way on the snapshot just built, makes a session's
+      # worth of calls and fails when the process ever held more than the limit. It runs
+      # after the snapshot is published: a red run here is a warning to fix the code before
+      # the host falls over, not a reason to keep fresh data back.
+      - name: A hosted start on this snapshot stays within the memory the free host has
+        run: python scripts/server_memory_check.py "dist/$SNAPSHOT_ASSET" --limit-mb 300
