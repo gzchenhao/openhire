@@ -1417,6 +1417,47 @@ def _start_bootstrap() -> None:
     threading.Thread(target=_do_bootstrap, name="openhire-bootstrap", daemon=True).start()
 
 
+def _warm_text_rules() -> None:
+    """Store, on this machine's own index, the text rules of postings that do not carry
+    today's (pipeline.text_rules): an index downloaded before 0.9.4, or the first start after
+    an upgrade that changed the rules. Until a row has them, a search on level, years or
+    entry level reads its description at query time, which is correct and slow (two minutes
+    for an entry-level search on 25,000 rows; about 80 seconds of one core to store them all,
+    once). Runs on a worker thread after the index is ready; never raises; what a stopped run
+    stored is kept and the next start does the rest."""
+    from sqlalchemy.exc import OperationalError
+
+    from .pipeline import text_rules
+
+    _INDEX_READY.wait()
+    for _ in range(6):
+        try:
+            with session_scope() as s:
+                done = text_rules.stamp_stale(s, verify_text=False, batch=200, pause=0.02)
+            if done["stamped"]:
+                print(f"openhire: stored the text rules of {done['stamped']:,} postings; searches on "
+                      "level, years and entry level now read them instead of each description.", file=sys.stderr)
+            return
+        except OperationalError:
+            time.sleep(10)   # another writer holds the index (a refresh in progress): try again
+        except Exception as e:  # noqa: BLE001  a background convenience must never take the server down
+            print(f"openhire: could not store text rules ({type(e).__name__}: {e}); searches still "
+                  "read each description, which is correct and slower.", file=sys.stderr)
+            return
+
+
+def _start_text_rules_warmup() -> None:
+    """Local servers only. The hosted instance gets its answers with the snapshot (the weekly
+    workflow stores them before it builds one) and has a tenth of a core: storing them there
+    would slow every request for many minutes after each cold start. Skipped where the
+    auto-bootstrap is (tests, CI)."""
+    from . import hosted
+
+    if os.environ.get("OPENHIRE_NO_AUTO_BOOTSTRAP") or hosted.is_hosted():
+        return
+    threading.Thread(target=_warm_text_rules, name="openhire-text-rules", daemon=True).start()
+
+
 def _await_index(timeout: float = 180.0) -> None:
     """Block until auto-bootstrap finishes.
 
@@ -1497,6 +1538,7 @@ def serve(transport: str = "stdio", host: str = "127.0.0.1", port: int = 8000) -
     _activate_staged_snapshot()
     init_db()
     _start_bootstrap()  # background: startup must stay instant for marketplace probes
+    _start_text_rules_warmup()  # background too, and only after the index is ready
     if transport != "stdio":
         configure_http(host, port)
     if hosted.is_hosted() and transport == "streamable-http":

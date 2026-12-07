@@ -50,7 +50,12 @@ CREATE TABLE jobs (
   remote_policy_fallback   TEXT,
   salary_min_fallback      INT,
   salary_max_fallback      INT,
-  salary_currency_fallback TEXT
+  salary_currency_fallback TEXT,
+
+  -- What a scan needs from the text (level, years, hiring track, entry), read once and kept
+  -- as JSON text, with the version of the rules that wrote it (pipeline.text_rules).
+  text_rules_v             TEXT,
+  text_rules               TEXT
 );
 
 CREATE INDEX idx_jobs_company        ON jobs (company_id);

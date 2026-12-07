@@ -25,6 +25,10 @@ _EXTRACTION_COLUMNS = {
     "role_family": ("TEXT", "TEXT"),
     # annual | monthly — the period the employer published the pay in (v0.2).
     "salary_period": ("TEXT", "TEXT"),
+    # 0.9.4: what a scan needs from the text, read once (pipeline.text_rules). NULL on every
+    # row of an index built before it: those rows are read from their text at query time.
+    "text_rules_v": ("TEXT", "TEXT"),
+    "text_rules": ("TEXT", "TEXT"),
 }
 
 # Employer-declared, never inferred. Protocol field ④ is the employer's own commitment, so

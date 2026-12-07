@@ -21,12 +21,13 @@ import re
 import secrets
 from typing import Any, Callable, Iterator
 
-from sqlalchemy import delete, case, func, or_, select
+from sqlalchemy import delete, case, func, null, or_, select
 from sqlalchemy.orm import Session, defer
 
 from .db import Application, Company, Job, Watch
 from .errors import OpenHireError
 from .ats import apply_url_is_trusted
+from .pipeline import text_rules
 from .pipeline.ghost_score import ghost_reason
 from .seed.claims import employer_correction
 from .seed import not_indexed
@@ -520,13 +521,21 @@ def is_entry_level(title: str | None, description: str | None) -> bool:
     left out: entry_level is the filter a 应届生 uses to stop scrolling past 5-year roles,
     and "might be" is what they already had (reports/110)."""
     level = seniority_from_title(title)
-    if level in ("lead", "manager", "director", "staff"):
+    if level in _NOT_ENTRY_TITLE_LEVELS:
         return False
-    entry = requirements_from_text(title, description)["entry_level"]
+    return _entry_verdict(level, requirements_from_text(title, description)["entry_level"])
+
+
+_NOT_ENTRY_TITLE_LEVELS = ("lead", "manager", "director", "staff")
+
+
+def _entry_verdict(title_level: str, entry: bool | None) -> bool:
+    """`entry` is what the posting's text says about new graduates (True, False, or None when
+    it says nothing); the title's level decides only when the text is silent."""
     if entry is not None:
         # The posting's own words win: "Associate Technician, 2+ years" is not entry level.
         return entry
-    return level in ("intern", "junior")
+    return title_level in ("intern", "junior")
 
 
 def check_sector(value: str | None) -> str | None:
@@ -1019,7 +1028,34 @@ def resolve_company(session: Session, query: str) -> list[Company]:
 SCAN_BATCH = 400
 
 
-def _scan_matches(
+def _stale_text_column():
+    """The description of a row whose stored text rules are not today's, NULL for every other
+    row: a scan that needs only the rules reads the text of the rows it still has to read."""
+    return case((Job.text_rules_v == text_rules.RULES_VERSION, null()), else_=Job.description_raw)
+
+
+def _rules_from(session: Session, job_id: str, title: str | None, version: str | None,
+                stored: str | None, text: str | None):
+    """What the scan filters on in a posting's text (pipeline.text_rules), to be indexed by
+    level / min_years / hire_track / entry: the stored answer when today's rules wrote it,
+    else the rules read from `text`, each only when asked for."""
+    have = text_rules.cached(version, stored)
+    if have is not None:
+        return have
+    if version == text_rules.RULES_VERSION and text is None:
+        # The version said "fresh", so the text was left on disk, and the answer turned out
+        # unreadable. Fetch this one row's text instead of answering from nothing.
+        text = session.execute(select(Job.description_raw).where(Job.id == job_id)).scalar()
+    return text_rules.FromText(title, text)
+
+
+def _scan_matches(session: Session, *args, **filters) -> Iterator[tuple[Job, float]]:
+    """(posting, score) for each live posting that passes the hard filter. See `_scan`."""
+    for job, score, _ in _scan(session, *args, **filters):
+        yield job, score
+
+
+def _scan(
     session: Session,
     skills: list[str] | None,
     remote: bool | None,
@@ -1039,15 +1075,18 @@ def _scan_matches(
     entry_level: bool = False,
     posted_within_days: int | None = None,
     title_exclude: str | list[str] | None = None,
-    with_text: bool = False,
-) -> Iterator[tuple[Job, float]]:
+    want_rules: bool = False,
+) -> Iterator[tuple[Job, float, Any]]:
     """Server-side HARD FILTER (skills ∩/∀, remote, salary, freshness window) and the score of
     each live posting that passes, in the order the index holds them.
 
     A stream: rows are read SCAN_BATCH at a time and a caller that keeps none of them holds
-    one batch at most. The description is read only when a filter decides on it
-    (remote_scope, seniority, entry_level) or the caller asks (`with_text`); a caller that
-    keeps a yielded row must not count on its description being loaded."""
+    one batch at most. The description stays on disk. The filters that decide on the text
+    (seniority, entry_level) read the answers stored beside the row (pipeline.text_rules) and
+    the text itself only for a row whose stored answer is not today's; remote_scope reads the
+    text of the remote rows it is about. A caller that keeps a yielded row must not count on
+    its description being loaded. The third item is the row's text rules when `want_rules`
+    asks for them, else whatever the filters happened to read (possibly None)."""
     terms = title_terms(title)
     # Title words to keep OUT ("not 专家", "no manager titles"): a user asked for exactly this
     # and the assistant had to filter by hand on every pull (persona test, 2026-11-03).
@@ -1060,10 +1099,17 @@ def _scan_matches(
     # whose text asks for EXPERIENCED_YEARS or more is not it.
     junior_only = keep_levels is not None and keep_levels <= {"intern", "junior", "unknown"}
     # Live = not delisted AND returned by the employer's system within 30 days (reports/101).
-    stmt = select(Job).where(live_clause(verified_cutoff(session)))
-    if not (with_text or remote_scope or keep_levels is not None or entry_level):
-        # Nothing below reads the description: leave it on disk.
+    reads_rules = keep_levels is not None or entry_level or want_rules
+    whole_text = bool(remote_scope)
+    cols = [Job, _stale_text_column()] if reads_rules and not whole_text else [Job]
+    stmt = select(*cols).where(live_clause(verified_cutoff(session)))
+    if not whole_text:
+        # Leave the description on disk: the rules come from the row, or from the stale-text
+        # column for a row that still has to be read.
         stmt = stmt.options(defer(Job.description_raw))
+    if remote_scope:
+        # Only a remote posting has a scope (classify_remote), so only those are read.
+        stmt = stmt.where(Job.remote_policy == "remote")
 
     if company_ids is not None:
         # An empty list means the caller named a company that does not exist. Filtering on
@@ -1115,7 +1161,9 @@ def _scan_matches(
     required_sets = [expand_skill(x) for x in (required_skills or []) if x]
     rf = (role_family or "").lower() or None
 
-    for job in session.execute(stmt.execution_options(yield_per=SCAN_BATCH)).scalars():
+    for row in session.execute(stmt.execution_options(yield_per=SCAN_BATCH)):
+        job = row[0]
+        rules = None   # the row's text rules, read at most once and only when a filter asks
         job_skills = {normalize_skill(x) for x in (job.skills or [])}
         if req_sets and not any(aliases & job_skills for aliases in req_sets):
             continue  # ANY-overlap (skills 交集)
@@ -1142,21 +1190,31 @@ def _scan_matches(
             continue
         if ex_terms and title_excluded(job.title, ex_terms):
             continue
+        text = job.description_raw if whole_text else (row[1] if reads_rules else None)
         if keep_levels is not None:
-            level = seniority_for(job.title, job.description_raw)
+            rules = _rules_from(session, job.id, job.title, job.text_rules_v, job.text_rules, text)
+            level = rules["level"]
             if level not in keep_levels:
                 continue
             if junior_only and level == "unknown":
-                req = requirements_from_text(job.title, job.description_raw)
                 # The posting asks for experience (2 years, experienced-hire track): not the junior end
                 # whatever its title says (persona test, 2026-11-05; the bar was 3 years before).
-                if req["hire_track"] == "experienced" or (req["min_years"] or 0) >= EXPERIENCED_YEARS:
+                if rules["hire_track"] == "experienced" or (rules["min_years"] or 0) >= EXPERIENCED_YEARS:
                     continue
-        if entry_level and not is_entry_level(job.title, job.description_raw):
-            continue
+        if entry_level:
+            # The same verdict as is_entry_level, from the stored answers.
+            title_level = seniority_from_title(job.title)
+            if title_level in _NOT_ENTRY_TITLE_LEVELS:
+                continue
+            if rules is None:
+                rules = _rules_from(session, job.id, job.title, job.text_rules_v, job.text_rules, text)
+            if not _entry_verdict(title_level, rules["entry"]):
+                continue
+        if want_rules and rules is None:
+            rules = _rules_from(session, job.id, job.title, job.text_rules_v, job.text_rules, text)
         mq = match_quality(list(skills or []) or list(required_skills or []), job.skills, job.title)
         fr = freshness(_freshness_anchor(job), now)
-        yield job, rank_score(mq, fr)
+        yield job, rank_score(mq, fr), rules
 
 
 def _filter_and_rank(
@@ -1215,13 +1273,14 @@ def _filter_and_rank(
     return [(by_id[jid], score) for jid, score in page if jid in by_id]
 
 
-def _count_matches(session: Session, *args, also: Callable[[Job], bool] | None = None, **filters) -> tuple[int, int]:
+def _count_matches(session: Session, *args, also: Callable[[dict], bool] | None = None, **filters) -> tuple[int, int]:
     """(postings that pass the filter, how many of those `also` is true for), keeping none of
-    them. Takes what `_scan_matches` takes; `also` sees each posting with its description."""
+    them. Takes what `_scan_matches` takes; `also` is asked about each posting's text rules
+    (pipeline.text_rules: level, min_years, hire_track, entry)."""
     n = extra = 0
-    for job, _ in _scan_matches(session, *args, with_text=also is not None, **filters):
+    for _, _, rules in _scan(session, *args, want_rules=also is not None, **filters):
         n += 1
-        if also is not None and also(job):
+        if also is not None and also(rules):
             extra += 1
     return n, extra
 
@@ -1291,7 +1350,7 @@ def search_jobs(
             role_family=role_family, company_ids=company_ids,
             location=location, title=title, seniority=seniority, sector=sector,
             entry_level=False, posted_within_days=posted_within_days, title_exclude=title_exclude,
-            also=lambda j: requirements_from_text(j.title, j.description_raw)["entry_level"] is None,
+            also=lambda rules: rules["entry"] is None,
         )
     company_ids = {j.company_id for j, _ in ranked}
     companies = {
@@ -1795,7 +1854,7 @@ def _relax_counts(session: Session, now: dt.datetime | None = None, **f) -> dict
     for key in _RELAXABLE:
         if not f.get(key):
             continue
-        no_level = (lambda j: seniority_for(j.title, j.description_raw) == "unknown") if key == "seniority" else None
+        no_level = (lambda rules: rules["level"] == "unknown") if key == "seniority" else None
         n, unnamed = run(also=no_level, **{key: None})
         entry = {"matches_without_it": n}
         if key == "location":
@@ -3588,15 +3647,17 @@ def _quantiles(values: list[float]) -> dict:
     return {"p25": q(0.25), "median": q(0.5), "p75": q(0.75)}
 
 
-def _salaried_rows(session: Session, with_text: bool = False, location: str | None = None) -> Iterator[tuple]:
-    """(company_id, title, role_family, currency, annual_low, annual_high, description) for
+def _salaried_rows(session: Session, with_rules: bool = False, location: str | None = None) -> Iterator[tuple]:
+    """(company_id, title, role_family, currency, annual_low, annual_high, text rules) for
     every live row whose stated pay we would publish, in `location` when one is given. A
-    stream, read SCAN_BATCH rows at a time; the description is None unless `with_text` asks
-    for it (only a filter on years reads it, and ten thousand descriptions are 80 MB to hold)."""
+    stream, read SCAN_BATCH rows at a time. The text rules (pipeline.text_rules) are None
+    unless `with_rules` asks for them (only a filter on years does); they come from the
+    answer stored on the row, and from the description only for a row whose stored answer
+    is not today's."""
     cols = [Job.company_id, Job.title, Job.role_family, Job.salary_currency, Job.salary_min,
             Job.salary_max, Job.salary_period]
-    if with_text:
-        cols.append(Job.description_raw)
+    if with_rules:
+        cols += [Job.id, Job.text_rules_v, Job.text_rules, _stale_text_column()]
     stmt = select(*cols).where(
         live_clause(verified_cutoff(session)),
         (Job.salary_min.isnot(None)) | (Job.salary_max.isnot(None)),
@@ -3608,8 +3669,9 @@ def _salaried_rows(session: Session, with_text: bool = False, location: str | No
         lo, hi, _ = usable_salary(lo, hi, period)
         if lo is None and hi is None or not cur:
             continue
+        rules = _rules_from(session, row[7], title, row[8], row[9], row[10]) if with_rules else None
         yield (cid, title or "", (rf or classify_role_family_heuristic(title or "") or "").lower() or None,
-               cur.upper(), annualise(lo, period), annualise(hi, period), row[7] if with_text else None)
+               cur.upper(), annualise(lo, period), annualise(hi, period), rules)
 
 
 def salary_benchmark(
@@ -3633,7 +3695,7 @@ def salary_benchmark(
     terms = title_terms(title)
     lows, highs, companies, wide, n = [], [], set(), 0, 0
     by_years = years_min is not None or years_max is not None
-    for cid, t, r, c, lo, hi, desc in _salaried_rows(session, with_text=by_years, location=location):
+    for cid, t, r, c, lo, hi, rules in _salaried_rows(session, with_rules=by_years, location=location):
         if c != cur or (rf and r != rf) or (sec and sector_of(cid) != sec):
             continue
         if levels is not None and seniority_from_title(t) not in levels:
@@ -3641,7 +3703,7 @@ def salary_benchmark(
         if terms and not title_matches(t, terms):
             continue
         if years_min is not None or years_max is not None:
-            y = requirements_from_text(t, desc)["min_years"]
+            y = rules["min_years"]
             if y is None or (years_min is not None and y < years_min) or (years_max is not None and y > years_max):
                 continue
         n += 1

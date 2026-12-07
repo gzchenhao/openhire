@@ -91,6 +91,14 @@ jobs:
         # pipeline/rebuild.reclassify_hr for the rule and its measurement.
         run: ohp reclassify-hr
 
+      - name: Store what a search filters on in each posting's text (idempotent)
+        # Level, years asked for, hiring track, open to new graduates: read from the text
+        # once here, so a search reads the stored answer and not 25,000 descriptions
+        # (0.9.4, reports/164: an entry-level search took two minutes). Runs after every step
+        # that can change a title or a description, and before the snapshot is built; only
+        # rows whose stored answer is missing or out of date are read again.
+        run: ohp text-rules
+
       - name: Check CN (Beisen) reachability from this runner
         # GitHub runners are outside China. Whether zhiye.com answers from here decides
         # if CN jobs can be refreshed in CI at all — so measure it instead of assuming.

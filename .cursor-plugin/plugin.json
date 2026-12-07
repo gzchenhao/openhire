@@ -1,6 +1,6 @@
 {
   "name": "openhire",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "description": "Eight job-search commands that bring their own data: set up a search, scan what is new, check a posting before you apply (still open? how long? what did the employer publish and take down lately?), see how it fits your CV, tailor the CV, track what you applied to, prepare the interview, look at pay. Every answer is read from employers' own hiring systems (Greenhouse, Lever, Ashby, 北森 Beisen, Moka, Workday and more) with the employer's real posting date. AI infra, autonomous driving and embodied AI across US/EU/China; works from mainland China through a CNB mirror. Your résumé never leaves your machine. Starts `uvx openhire serve`; needs uv on PATH.",
   "author": {
     "name": "gzchenhao"

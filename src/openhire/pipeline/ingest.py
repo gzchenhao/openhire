@@ -25,6 +25,7 @@ from ..db import Company, Job, session_scope
 from .crawler import CompanyRef, fetch_all
 from .extract import Extractor, HeuristicExtractor, get_extractor
 from .ghost_score import compute_ghost_score
+from . import text_rules
 from .hashing import content_hash, normalize_title
 
 SOURCE_ATS = "ats_public_api"  # protocol field ②
@@ -236,6 +237,7 @@ def _insert_new_job(
         apply_channel=rec.apply_channel,  # ⑤
         content_hash=chash,
     )
+    text_rules.stamp(job)  # after title and description are set
     session.add(job)
     existing[pk] = job
     stats.jobs_new += 1
@@ -309,6 +311,7 @@ def _update_job(
     job.salary_period = rec.salary_period
     job.location = rec.location
     job.content_hash = chash
+    text_rules.stamp(job)  # the text changed, so its stored answers did too
     stats.jobs_updated += 1
 
 

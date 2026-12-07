@@ -33,10 +33,16 @@ Run from the repo root, in the project venv (`.venv\Scripts\activate`).
 $env:OPENHIRE_EXTRACTOR = "heuristic"
 ohp ingest            # one-shot; `--daemon` is the looping variant
 
-# 2. Build the snapshot (writes dist/openhire-index.db.gz; validates zero user-state).
+# 2. Store what a search filters on in each posting's text (level, years asked for, hiring
+#    track, open to new graduates). Free and idempotent; only rows whose stored answer is
+#    missing or out of date are read. Without it the snapshot still answers correctly, but a
+#    search on those filters reads every description again (minutes instead of a second).
+ohp text-rules
+
+# 3. Build the snapshot (writes dist/openhire-index.db.gz; validates zero user-state).
 ohp snapshot-build --out dist/openhire-index.db.gz
 
-# 3. Confirm the summary: "公司 96 · 职位 ~14k" and "零用户态校验通过".
+# 4. Confirm the summary: "公司 96 · 职位 ~14k" and "零用户态校验通过".
 #    If it errors ERR_SNAPSHOT_REDLINE, STOP — user data leaked; do not upload.
 ```
 

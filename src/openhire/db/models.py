@@ -14,6 +14,7 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     Text,
+    event,
     func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -103,6 +104,13 @@ class Job(Base):
     salary_max_fallback: Mapped[int | None] = mapped_column(Integer)
     salary_currency_fallback: Mapped[str | None] = mapped_column(Text)
 
+    # --- What a scan needs from the text, read once (0.9.4; pipeline.text_rules) ---
+    # The level, the years asked for, the hiring track and whether a new graduate is in scope,
+    # as JSON text, and the version of the rules that wrote it. A stored answer is used only
+    # when the version is today's; anything else is read from the text at query time.
+    text_rules_v: Mapped[str | None] = mapped_column(Text)
+    text_rules: Mapped[str | None] = mapped_column(Text)
+
 
 class Watch(Base):
     __tablename__ = "watches"
@@ -130,3 +138,16 @@ class Application(Base):
     created_at: Mapped[dt.datetime] = mapped_column(
         TZDateTime, default=_utcnow, server_default=func.now()
     )
+
+
+def _text_changed(target: Job, value, oldvalue, initiator) -> None:
+    """The stored text rules were read from the old title and description: a new value for
+    either makes them nobody's answer. Clearing the version is all it takes (a scan then
+    reads the text itself); whoever wrote the text stamps the row again when it can
+    (pipeline.text_rules.stamp, called AFTER the fields are set)."""
+    if value != oldvalue:   # an unloaded old value compares unequal: cleared, the safe side
+        target.text_rules_v = None
+
+
+event.listen(Job.title, "set", _text_changed)
+event.listen(Job.description_raw, "set", _text_changed)

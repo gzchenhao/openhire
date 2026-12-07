@@ -10,6 +10,9 @@ What is pinned here: the live set is scanned in batches and nothing of it is kep
 scores; the description stays on disk unless a filter decides on it; the page that goes back is
 loaded whole; counting keeps no posting at all; and the order, the totals and the watch baseline
 are what they were.
+
+The rows here carry no stored text rules (0.9.4, tests/test_text_rules.py), so every filter on
+the text reads the descriptions: this file is the measure of that slow path.
 """
 
 from __future__ import annotations
@@ -82,8 +85,8 @@ def test_a_search_keeps_only_the_page_it_returns(db):
 
 def test_counting_keeps_no_posting(db):
     n, extra = service._count_matches(db, None, None, None, None, NOW,
-                                      also=lambda j: j.description_raw.startswith("row 7."))
-    assert (n, extra) == (ROWS, 1)
+                                      also=lambda rules: rules["min_years"] == 3)
+    assert (n, extra) == (ROWS, ROWS)
     assert _alive(db) == 0
 
 
@@ -110,13 +113,18 @@ def test_the_description_stays_on_disk_unless_a_filter_decides_on_it(db, engine)
     plain = _statements(engine, lambda: service._count_matches(db, None, None, None, None, NOW, title=["perception"]))
     assert plain and all("description_raw" not in s for s in plain), plain
 
-    for needs_text in (dict(seniority=["senior"]), dict(entry_level=True), dict(remote_scope="worldwide")):
-        read = _statements(engine, lambda: service._count_matches(db, None, None, None, None, NOW, **needs_text))
-        assert any("description_raw" in s for s in read), needs_text
-
+    # A filter on the text rules asks for the text of the rows whose stored answer is not
+    # today's, and of no other row (the CASE of service._stale_text_column).
+    for needs_rules in (dict(seniority=["senior"]), dict(entry_level=True)):
+        read = _statements(engine, lambda: service._count_matches(db, None, None, None, None, NOW, **needs_rules))
+        assert read and all("CASE WHEN" in s and "description_raw" in s for s in read), needs_rules
     asked = _statements(engine, lambda: service._count_matches(
-        db, None, None, None, None, NOW, also=lambda j: bool(j.description_raw)))
-    assert any("description_raw" in s for s in asked)
+        db, None, None, None, None, NOW, also=lambda rules: rules["level"] == "senior"))
+    assert asked and all("CASE WHEN" in s and "description_raw" in s for s in asked)
+
+    # remote_scope reads the text itself, of remote postings only.
+    scope = _statements(engine, lambda: service._count_matches(db, None, None, None, None, NOW, remote_scope="worldwide"))
+    assert scope and all("description_raw" in s and "remote_policy = ?" in s for s in scope)
 
 
 def test_the_page_comes_back_whole(db):

@@ -1659,6 +1659,29 @@ def reclassify_hr_cmd() -> None:
     console.ok(f"完成 · {total} 条归入 hr（原分类：{detail}）· 花费 CNY 0.00")
 
 
+# --- text-rules ---------------------------------------------------------------
+@app.command(name="text-rules", rich_help_panel=LAB_PANEL)
+def text_rules_cmd(
+    every_row: bool = typer.Option(False, "--all", help="Also the delisted rows (a scan never reads those)."),
+) -> None:
+    """Store on each posting what a search filters on in its text (level, years asked for,
+    hiring track, open to new graduates), so a search reads the stored answer instead of the
+    description. Free, deterministic, idempotent; the weekly snapshot refresh runs it. A row
+    without a stored answer is still read correctly, only slower."""
+    import time
+
+    from .db import session_scope
+    from .pipeline import text_rules
+
+    init_db()
+    console.cmd("ohp text-rules" + (" --all" if every_row else ""))
+    started = time.monotonic()
+    with session_scope() as s:
+        done = text_rules.stamp_stale(s, every_row=every_row)
+    console.ok(f"完成 · 核对 {done['checked']} 条 · 新算 {done['stamped']} 条 · 已是最新 {done['fresh']} 条 · "
+               f"规则版本 {text_rules.RULES_VERSION} · 用时 {time.monotonic() - started:.0f} 秒 · 花费 CNY 0.00")
+
+
 # --- backfill-dates -----------------------------------------------------------
 @app.command(name="backfill-dates", rich_help_panel=INDEX_PANEL)
 def backfill_dates() -> None:
