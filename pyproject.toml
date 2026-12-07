@@ -1,6 +1,6 @@
 [project]
 name = "openhire"
-version = "0.9.2"
+version = "0.9.3"
 description = "Companies screen you with AI; screen them back. Let your AI assistant find jobs straight from employers' own systems; is the job still open, is the company real, check both before you apply. A job-search command pack with its own data: eight commands (find, check, fit, tailor, track, interview, pay) on an MCP server + CLI that reads Greenhouse, Lever, Ashby, Beisen, Moka and other ATS APIs with the employer's real posting date. Works from mainland China (CNB mirror). Résumés never leave your device."
 readme = "README.md"
 requires-python = ">=3.11"

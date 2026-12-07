@@ -19,10 +19,10 @@ import difflib
 import hashlib
 import re
 import secrets
-from typing import Any
+from typing import Any, Callable, Iterator
 
 from sqlalchemy import delete, case, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from .db import Application, Company, Job, Watch
 from .errors import OpenHireError
@@ -1011,20 +1011,26 @@ def resolve_company(session: Session, query: str) -> list[Company]:
             if low in c.id.casefold() or low in (c.name or "").casefold()]
 
 
-def _filter_and_rank(
+# Rows read per round trip to the database while scanning the live set. The scan used to load
+# every live posting, description included, into one list: with 52,405 rows in a 355 MB index
+# (2026-11-30) the first search after a start took the server from 86 MB to a 466 MB peak, on
+# a hosted instance that has 512 MB. Its process died in the middle of the deploy check for
+# 0.9.2 (run 47847697992: a tool call answered 200 with an empty body, then 503).
+SCAN_BATCH = 400
+
+
+def _scan_matches(
     session: Session,
     skills: list[str] | None,
     remote: bool | None,
     min_salary: int | None,
     since: dt.datetime | None,
-    limit: int,
     now: dt.datetime,
     required_skills: list[str] | None = None,
     currency: str | None = None,
     require_stated_salary: bool = False,
     remote_scope: str | None = None,
     role_family: str | None = None,
-    offset: int = 0,
     company_ids: list[str] | None = None,
     location: str | None = None,
     title: str | list[str] | None = None,
@@ -1033,9 +1039,15 @@ def _filter_and_rank(
     entry_level: bool = False,
     posted_within_days: int | None = None,
     title_exclude: str | list[str] | None = None,
-) -> list[tuple[Job, float]]:
-    """Server-side HARD FILTER (skills ∩/∀, remote, salary, freshness window) + FIXED sort.
-    Precise re-ranking is intentionally left to the client agent."""
+    with_text: bool = False,
+) -> Iterator[tuple[Job, float]]:
+    """Server-side HARD FILTER (skills ∩/∀, remote, salary, freshness window) and the score of
+    each live posting that passes, in the order the index holds them.
+
+    A stream: rows are read SCAN_BATCH at a time and a caller that keeps none of them holds
+    one batch at most. The description is read only when a filter decides on it
+    (remote_scope, seniority, entry_level) or the caller asks (`with_text`); a caller that
+    keeps a yielded row must not count on its description being loaded."""
     terms = title_terms(title)
     # Title words to keep OUT ("not 专家", "no manager titles"): a user asked for exactly this
     # and the assistant had to filter by hand on every pull (persona test, 2026-11-03).
@@ -1049,6 +1061,9 @@ def _filter_and_rank(
     junior_only = keep_levels is not None and keep_levels <= {"intern", "junior", "unknown"}
     # Live = not delisted AND returned by the employer's system within 30 days (reports/101).
     stmt = select(Job).where(live_clause(verified_cutoff(session)))
+    if not (with_text or remote_scope or keep_levels is not None or entry_level):
+        # Nothing below reads the description: leave it on disk.
+        stmt = stmt.options(defer(Job.description_raw))
 
     if company_ids is not None:
         # An empty list means the caller named a company that does not exist. Filtering on
@@ -1100,8 +1115,7 @@ def _filter_and_rank(
     required_sets = [expand_skill(x) for x in (required_skills or []) if x]
     rf = (role_family or "").lower() or None
 
-    scored: list[tuple[Job, float]] = []
-    for job in session.execute(stmt).scalars():
+    for job in session.execute(stmt.execution_options(yield_per=SCAN_BATCH)).scalars():
         job_skills = {normalize_skill(x) for x in (job.skills or [])}
         if req_sets and not any(aliases & job_skills for aliases in req_sets):
             continue  # ANY-overlap (skills 交集)
@@ -1142,10 +1156,74 @@ def _filter_and_rank(
             continue
         mq = match_quality(list(skills or []) or list(required_skills or []), job.skills, job.title)
         fr = freshness(_freshness_anchor(job), now)
-        scored.append((job, rank_score(mq, fr)))
+        yield job, rank_score(mq, fr)
 
+
+def _filter_and_rank(
+    session: Session,
+    skills: list[str] | None,
+    remote: bool | None,
+    min_salary: int | None,
+    since: dt.datetime | None,
+    limit: int,
+    now: dt.datetime,
+    required_skills: list[str] | None = None,
+    currency: str | None = None,
+    require_stated_salary: bool = False,
+    remote_scope: str | None = None,
+    role_family: str | None = None,
+    offset: int = 0,
+    company_ids: list[str] | None = None,
+    location: str | None = None,
+    title: str | list[str] | None = None,
+    seniority: list[str] | None = None,
+    sector: str | None = None,
+    entry_level: bool = False,
+    posted_within_days: int | None = None,
+    title_exclude: str | list[str] | None = None,
+    total_out: dict | None = None,
+) -> list[tuple[Job, float]]:
+    """The hard filter of `_scan_matches` + the FIXED sort, one page of it. Precise re-ranking
+    is intentionally left to the client agent.
+
+    Only ids and scores are kept while the live set is scanned; the postings of the page asked
+    for are then loaded whole. `total_out`, when given, receives {"matched": n}: how many
+    postings pass the filter, whatever the page. Ask for a page, not for everything: a caller
+    that only needs a number uses `_count_matches`."""
+    scored: list[tuple[str, float]] = [
+        (job.id, score) for job, score in _scan_matches(
+            session, skills, remote, min_salary, since, now,
+            required_skills=required_skills, currency=currency,
+            require_stated_salary=require_stated_salary, remote_scope=remote_scope,
+            role_family=role_family, company_ids=company_ids, location=location, title=title,
+            seniority=seniority, sector=sector, entry_level=entry_level,
+            posted_within_days=posted_within_days, title_exclude=title_exclude)
+    ]
+    # A stable sort over the order the index holds the rows in: ties fall as they always did.
     scored.sort(key=lambda t: t[1], reverse=True)
-    return scored[offset:offset + limit]
+    if total_out is not None:
+        total_out["matched"] = len(scored)
+    page = scored[offset:offset + limit]
+    by_id: dict[str, Job] = {}
+    ids = [jid for jid, _ in page]
+    for i in range(0, len(ids), SCAN_BATCH):
+        chunk = ids[i:i + SCAN_BATCH]
+        # A plain load: it fills in a description an earlier scan left out on a row still in
+        # the session, and never overwrites a change the session has not written yet.
+        for job in session.execute(select(Job).where(Job.id.in_(chunk))).scalars():
+            by_id[job.id] = job
+    return [(by_id[jid], score) for jid, score in page if jid in by_id]
+
+
+def _count_matches(session: Session, *args, also: Callable[[Job], bool] | None = None, **filters) -> tuple[int, int]:
+    """(postings that pass the filter, how many of those `also` is true for), keeping none of
+    them. Takes what `_scan_matches` takes; `also` sees each posting with its description."""
+    n = extra = 0
+    for job, _ in _scan_matches(session, *args, with_text=also is not None, **filters):
+        n += 1
+        if also is not None and also(job):
+            extra += 1
+    return n, extra
 
 
 def search_jobs(
@@ -1201,29 +1279,20 @@ def search_jobs(
         role_family=role_family, offset=offset, company_ids=company_ids,
         location=location, title=title, seniority=seniority, sector=sector,
         entry_level=bool(entry_level), posted_within_days=posted_within_days,
-        title_exclude=title_exclude,
+        title_exclude=title_exclude, total_out=total_out,
     )
-    if total_out is not None:
-        total_out["matched"] = len(_filter_and_rank(
-            session, skills, remote, min_salary, None, 10**9, now,
+    if total_out is not None and entry_level:
+        # Of the postings the same search finds WITHOUT the entry-level filter, how many say
+        # nothing either way about taking new graduates.
+        _, total_out["entry_level_unstated"] = _count_matches(
+            session, skills, remote, min_salary, None, now,
             required_skills=required_skills, currency=currency,
             require_stated_salary=require_stated_salary, remote_scope=remote_scope,
-            role_family=role_family, offset=0, company_ids=company_ids,
+            role_family=role_family, company_ids=company_ids,
             location=location, title=title, seniority=seniority, sector=sector,
-            entry_level=bool(entry_level), posted_within_days=posted_within_days,
-            title_exclude=title_exclude,
-        ))
-        if entry_level:
-            wider = _filter_and_rank(
-                session, skills, remote, min_salary, None, 10**9, now,
-                required_skills=required_skills, currency=currency,
-                require_stated_salary=require_stated_salary, remote_scope=remote_scope,
-                role_family=role_family, offset=0, company_ids=company_ids,
-                location=location, title=title, seniority=seniority, sector=sector,
-                entry_level=False, posted_within_days=posted_within_days, title_exclude=title_exclude,
-            )
-            total_out["entry_level_unstated"] = sum(
-                1 for j, _ in wider if requirements_from_text(j.title, j.description_raw)["entry_level"] is None)
+            entry_level=False, posted_within_days=posted_within_days, title_exclude=title_exclude,
+            also=lambda j: requirements_from_text(j.title, j.description_raw)["entry_level"] is None,
+        )
     company_ids = {j.company_id for j, _ in ranked}
     companies = {
         c.id: c
@@ -1709,31 +1778,32 @@ def _relax_counts(session: Session, now: dt.datetime | None = None, **f) -> dict
     if f.get("company"):
         company_ids = [c.id for c in resolve_company(session, f["company"])]
 
-    def run(**drop):
+    def run(also=None, **drop):
         g = {**f, **drop}
-        return _filter_and_rank(
-            session, g.get("skills"), g.get("remote") or None, g.get("min_salary"), None, 100_000, now,
+        return _count_matches(
+            session, g.get("skills"), g.get("remote") or None, g.get("min_salary"), None, now,
             required_skills=g.get("required_skills"), currency=g.get("currency"),
             require_stated_salary=bool(g.get("require_stated_salary")), remote_scope=g.get("remote_scope"),
             role_family=check_role_family(g.get("role_family")), company_ids=company_ids,
             location=g.get("location"), title=g.get("title"), title_exclude=g.get("title_exclude"),
             seniority=check_seniority(g.get("seniority")), sector=check_sector(g.get("sector")),
             entry_level=bool(g.get("entry_level")), posted_within_days=g.get("posted_within_days"),
+            also=also,
         )
 
     out: dict = {}
     for key in _RELAXABLE:
         if not f.get(key):
             continue
-        rows = run(**{key: None})
-        entry = {"matches_without_it": len(rows)}
+        no_level = (lambda j: seniority_for(j.title, j.description_raw) == "unknown") if key == "seniority" else None
+        n, unnamed = run(also=no_level, **{key: None})
+        entry = {"matches_without_it": n}
         if key == "location":
             # Dropping the place counts every country: a tester read "31 without location" as
             # 31 in China and paged through 25 in the US (persona test, 2026-11-16).
             entry["scope"] = "worldwide"
-        if key == "seniority" and rows:
-            entry["of_which_title_names_no_level"] = sum(
-                1 for j, _ in rows if seniority_for(j.title, j.description_raw) == "unknown")
+        if key == "seniority" and n:
+            entry["of_which_title_names_no_level"] = unnamed
         out[key] = entry
     return out
 
@@ -2243,14 +2313,14 @@ def watch_intent(
     # pull and has no standing set to count here.
     matching_now = None
     if not clean.get("board_url"):
-        matching_now = len(_filter_and_rank(
-            session, clean.get("skills"), clean.get("remote"), clean.get("min_salary"), None, 100_000, now,
+        matching_now, _ = _count_matches(
+            session, clean.get("skills"), clean.get("remote"), clean.get("min_salary"), None, now,
             required_skills=clean.get("required_skills"), role_family=clean.get("role_family"),
             company_ids=clean.get("company_ids"), location=clean.get("location"),
             title=clean.get("title"), seniority=clean.get("seniority"), sector=clean.get("sector"),
             entry_level=bool(clean.get("entry_level")), posted_within_days=clean.get("posted_within_days"),
             title_exclude=clean.get("title_exclude"), remote_scope=clean.get("remote_scope"),
-        ))
+        )
     watch_id = _new_id(session, Watch, "watch_id", "w_")
     session.add(
         Watch(
@@ -2462,19 +2532,23 @@ def check_watches(session: Session, fingerprint: str, now: dt.datetime | None = 
         # Rank the WHOLE standing set, then page it. The old call asked for 20 and then
         # marked the watch notified: everything past row 20 was reported never, and on a
         # broad first pull those 20 were an alphabetical slice, not the best matches.
-        ranked_all = _filter_and_rank(
-            session, f.get("skills"), f.get("remote"), f.get("min_salary"), since, 100_000, now,
+        # A first pull lists at most WATCH_PAGE rows: 19 compact rows still ran past the client's
+        # limit (persona test, 2026-11-05). The rest is a search_jobs call away, and said so.
+        page = WATCH_PAGE if since is None else MAX_PAGE_SIZE
+        counted: dict = {}
+        # On a first pull, the 100 after the page too: their ids are handed over below.
+        ranked_more = _filter_and_rank(
+            session, f.get("skills"), f.get("remote"), f.get("min_salary"), since,
+            page + 100 if since is None else page, now,
             required_skills=f.get("required_skills"), role_family=f.get("role_family"),
             company_ids=f.get("company_ids"), location=f.get("location"),
             title=f.get("title"), seniority=f.get("seniority"), sector=f.get("sector"),
             entry_level=bool(f.get("entry_level")), posted_within_days=f.get("posted_within_days"),
             title_exclude=f.get("title_exclude"), remote_scope=f.get("remote_scope"),
+            total_out=counted,
         )
-        total_matching = len(ranked_all)
-        # A first pull lists at most WATCH_PAGE rows: 19 compact rows still ran past the client's
-        # limit (persona test, 2026-11-05). The rest is a search_jobs call away, and said so.
-        page = WATCH_PAGE if since is None else MAX_PAGE_SIZE
-        ranked = ranked_all[:page]
+        total_matching = counted["matched"]
+        ranked = ranked_more[:page]
         company_ids = {j.company_id for j, _ in ranked}
         companies = {
             c.id: c
@@ -2528,7 +2602,7 @@ def check_watches(session: Session, fingerprint: str, now: dt.datetime | None = 
                 # The baseline rows not listed above, by id, so none of them is lost: later
                 # pulls report only new postings, and 6 of 16 never surfaced again (persona
                 # night 2026-11-17). get_job reads any of them.
-                **({"baseline_not_listed_job_ids": [j.id for j, _ in ranked_all[page:page + 100]]}
+                **({"baseline_not_listed_job_ids": [j.id for j, _ in ranked_more[page:]]}
                    if first_pull and total_matching > page else {}),
                 "new_matches": [] if first_pull else matches,
                 "fields": COMPACT_NOTE,
@@ -3514,22 +3588,28 @@ def _quantiles(values: list[float]) -> dict:
     return {"p25": q(0.25), "median": q(0.5), "p75": q(0.75)}
 
 
-def _salaried_rows(session: Session) -> list[tuple]:
+def _salaried_rows(session: Session, with_text: bool = False, location: str | None = None) -> Iterator[tuple]:
     """(company_id, title, role_family, currency, annual_low, annual_high, description) for
-    every live row whose stated pay we would publish."""
-    out = []
-    stmt = select(Job.company_id, Job.title, Job.role_family, Job.salary_currency, Job.salary_min,
-                  Job.salary_max, Job.salary_period, Job.description_raw).where(
+    every live row whose stated pay we would publish, in `location` when one is given. A
+    stream, read SCAN_BATCH rows at a time; the description is None unless `with_text` asks
+    for it (only a filter on years reads it, and ten thousand descriptions are 80 MB to hold)."""
+    cols = [Job.company_id, Job.title, Job.role_family, Job.salary_currency, Job.salary_min,
+            Job.salary_max, Job.salary_period]
+    if with_text:
+        cols.append(Job.description_raw)
+    stmt = select(*cols).where(
         live_clause(verified_cutoff(session)),
         (Job.salary_min.isnot(None)) | (Job.salary_max.isnot(None)),
     )
-    for cid, title, rf, cur, lo, hi, period, desc in session.execute(stmt):
+    if location:
+        stmt = stmt.where(_location_clause(location))
+    for row in session.execute(stmt.execution_options(yield_per=SCAN_BATCH)):
+        cid, title, rf, cur, lo, hi, period = row[:7]
         lo, hi, _ = usable_salary(lo, hi, period)
         if lo is None and hi is None or not cur:
             continue
-        out.append((cid, title or "", (rf or classify_role_family_heuristic(title or "") or "").lower() or None,
-                    cur.upper(), annualise(lo, period), annualise(hi, period), desc))
-    return out
+        yield (cid, title or "", (rf or classify_role_family_heuristic(title or "") or "").lower() or None,
+               cur.upper(), annualise(lo, period), annualise(hi, period), row[7] if with_text else None)
 
 
 def salary_benchmark(
@@ -3551,22 +3631,9 @@ def salary_benchmark(
     levels = expand_seniority(check_seniority(seniority))
     sec = check_sector(sector)
     terms = title_terms(title)
-    loc_ids = None
-    if location:
-        loc_ids = set(session.execute(select(Job.id).where(_location_clause(location), live_clause(verified_cutoff(session)))).scalars())
     lows, highs, companies, wide, n = [], [], set(), 0, 0
-    rows = _salaried_rows(session) if loc_ids is None else None
-    if rows is None:
-        rows = []
-        stmt = select(Job.company_id, Job.title, Job.role_family, Job.salary_currency, Job.salary_min,
-                      Job.salary_max, Job.salary_period, Job.description_raw).where(Job.id.in_(loc_ids))
-        for cid, t, r, c, lo, hi, period, desc in session.execute(stmt):
-            lo, hi, _ = usable_salary(lo, hi, period)
-            if (lo is None and hi is None) or not c:
-                continue
-            rows.append((cid, t or "", (r or classify_role_family_heuristic(t or "") or "").lower() or None,
-                         c.upper(), annualise(lo, period), annualise(hi, period), desc))
-    for cid, t, r, c, lo, hi, desc in rows:
+    by_years = years_min is not None or years_max is not None
+    for cid, t, r, c, lo, hi, desc in _salaried_rows(session, with_text=by_years, location=location):
         if c != cur or (rf and r != rf) or (sec and sector_of(cid) != sec):
             continue
         if levels is not None and seniority_from_title(t) not in levels:

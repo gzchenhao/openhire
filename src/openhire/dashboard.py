@@ -80,28 +80,38 @@ def build(session: Session, fingerprint: str, now: dt.datetime | None = None) ->
             watches.append(entry)
             continue
 
-        def ranked(since):
-            return service._filter_and_rank(
-                session, f.get("skills"), f.get("remote"), f.get("min_salary"), since, 100_000, now,
-                required_skills=f.get("required_skills"), role_family=f.get("role_family"),
-                company_ids=f.get("company_ids"), location=f.get("location"), title=f.get("title"),
-                seniority=f.get("seniority"), sector=f.get("sector"), entry_level=bool(f.get("entry_level")),
-                posted_within_days=f.get("posted_within_days"), title_exclude=f.get("title_exclude"),
-                remote_scope=f.get("remote_scope"))
+        args = (session, f.get("skills"), f.get("remote"), f.get("min_salary"))
+        filters = dict(
+            required_skills=f.get("required_skills"), role_family=f.get("role_family"),
+            company_ids=f.get("company_ids"), location=f.get("location"), title=f.get("title"),
+            seniority=f.get("seniority"), sector=f.get("sector"), entry_level=bool(f.get("entry_level")),
+            posted_within_days=f.get("posted_within_days"), title_exclude=f.get("title_exclude"),
+            remote_scope=f.get("remote_scope"))
 
-        everything = ranked(None)
+        # One pass over what the watch matches: a count, and the week's postings as the few
+        # fields a row shows. Nothing else of the matching set is kept (a broad watch matches
+        # thousands of postings, each with a description this page never shows).
+        matching, recent = 0, []
+        for j, score in service._scan_matches(*args, None, now, **filters):
+            matching += 1
+            if j.posted_at is not None and service._aware(j.posted_at) >= week_ago:
+                recent.append((score, service._aware(j.posted_at), {
+                    "job_id": j.id, "title": j.title, "company_id": j.company_id, "location": j.location,
+                    "posted": service._aware(j.posted_at).date().isoformat(), "apply_channel": j.apply_channel}))
         since = service._aware(w.last_notified_at)
-        entry["matching_now"] = len(everything)
-        entry["new_since_last_check"] = len(ranked(since)) if since is not None else None
-        recent = [j for j, _ in everything if j.posted_at is not None and service._aware(j.posted_at) >= week_ago]
-        recent.sort(key=lambda j: service._aware(j.posted_at), reverse=True)
+        entry["matching_now"] = matching
+        entry["new_since_last_check"] = (
+            service._count_matches(*args, since, now, **filters)[0] if since is not None else None)
+        # Newest first; postings of the same moment in the order a search ranks them.
+        recent.sort(key=lambda t: t[0], reverse=True)
+        recent.sort(key=lambda t: t[1], reverse=True)
         entry["published_last_7d"] = len(recent)
         rows = []
-        for j in recent[:RECENT_SHOWN]:
-            c = session.get(Company, j.company_id)
-            rows.append({"job_id": j.id, "title": j.title, "company": c.name if c else j.company_id,
-                         "location": j.location, "posted": service._aware(j.posted_at).date().isoformat(),
-                         "apply_channel": j.apply_channel})
+        for _, _, row in recent[:RECENT_SHOWN]:
+            c = session.get(Company, row["company_id"])
+            rows.append({"job_id": row["job_id"], "title": row["title"], "company": c.name if c else row["company_id"],
+                         "location": row["location"], "posted": row["posted"],
+                         "apply_channel": row["apply_channel"]})
         entry["recent"] = rows
         watches.append(entry)
     return {"fingerprint": fingerprint, "generated_on": now.date().isoformat(),

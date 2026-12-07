@@ -70,13 +70,24 @@ def check(base: str, expected_version: str | None = None) -> list[str]:
     return problems
 
 
+# What a server that stopped in the middle of a call looks like from outside: the stream was
+# opened (HTTP 200) and nothing came through it. The 0.9.2 deploy check printed only "not
+# returned in 'None'" for it (run 47847697992); the raw answer is kept so the log says which.
+NO_RESULT = "no result in the answer"
+
+
 def _call(url: str, id_: int, name: str, arguments: dict) -> tuple[int, dict | None]:
-    """tools/call, with the tool's own result dict (structuredContent, or the JSON text)."""
+    """tools/call, with the tool's own result dict (structuredContent, or the JSON text).
+    A 200 that carries no result dict leaves its raw body in `_call.raw[name]`."""
     status, body = _post(url, {"jsonrpc": "2.0", "id": id_, "method": "tools/call",
                                "params": {"name": name, "arguments": arguments}}, PROTOCOL)
+    _call.raw[name] = body[:300]
     if status != 200:
         return status, None
-    result = _message(body).get("result") or {}
+    try:
+        result = _message(body).get("result") or {}
+    except (json.JSONDecodeError, AttributeError):
+        result = {}
     payload = result.get("structuredContent")
     if payload is None:
         texts = [c.get("text") for c in result.get("content") or [] if c.get("type") == "text"]
@@ -85,6 +96,9 @@ def _call(url: str, id_: int, name: str, arguments: dict) -> tuple[int, dict | N
         except (json.JSONDecodeError, TypeError):
             payload = None
     return status, payload if isinstance(payload, dict) else None
+
+
+_call.raw = {}
 
 
 def _find(payload: dict | None, key: str):
@@ -115,12 +129,16 @@ def _watch_round_trip(url: str) -> list[str]:
     status, reg = _call(url, 3, "watch_intent", {"fingerprint": fp, "filters": {"title": ["openhire-deploy-check-no-such-title"]}})
     if status != 200:
         return [f"watch_intent: HTTP {status}"]
+    if reg is None:
+        return [f"watch_intent: {NO_RESULT} (HTTP 200, body {_call.raw.get('watch_intent')!r})"]
     watch_id = _find(reg, "watch_id")
     if not (isinstance(watch_id, str) and watch_id.startswith("w_")):
         return [f"watch_intent: no watch_id in {str(reg)[:300]!r} (is the watches table missing after bootstrap?)"]
     status, pulled = _call(url, 4, "check_watches", {"fingerprint": fp})
     if status != 200:
         return [f"check_watches: HTTP {status}"]
+    if pulled is None:
+        return [f"check_watches: {NO_RESULT} (HTTP 200, body {_call.raw.get('check_watches')!r})"]
     ids = [r.get("watch_id") for r in (_find(pulled, "results") or []) if isinstance(r, dict)]
     if watch_id not in ids:
         return [f"check_watches: {watch_id} not returned in {str(pulled)[:300]!r}"]
@@ -152,8 +170,9 @@ def main(argv: list[str]) -> int:
         return 2
     wait_ready(argv[1])
     problems = check(argv[1], argv[2] if len(argv) > 2 else None)
-    if any(" HTTP 5" in p for p in problems):
-        # One retry for a 5xx: the instance can restart between calls (snapshot swap).
+    if any(" HTTP 5" in p or NO_RESULT in p for p in problems):
+        # One retry for a 5xx or a call the server did not finish: the instance can restart
+        # between calls (snapshot swap). A server that stops on every such call fails again.
         import time
         time.sleep(30)
         wait_ready(argv[1])
