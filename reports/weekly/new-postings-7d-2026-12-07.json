@@ -1,0 +1,881 @@
+{
+  "snapshot_verified_at": "2026-12-07 16:33:20.538812",
+  "window_days": 7,
+  "window": [
+    "2026-11-30",
+    "2026-12-07"
+  ],
+  "definition": "live postings whose employer-reported posting date falls in (start, end]; rows without a reported date are counted as undated, never as new",
+  "cn": {
+    "employers_with_live_postings": 19,
+    "live": 1126,
+    "new_in_window": 26,
+    "undated": 0,
+    "by_employer": [
+      {
+        "company_id": "megarobo",
+        "name": "镁伽 MegaRobo",
+        "live": 73,
+        "new_in_window": 9,
+        "undated": 0,
+        "new_postings": [
+          {
+            "datePosted": "2026-12-02",
+            "title": "测试工程师岗（软硬件）",
+            "location": "江苏省·苏州市",
+            "apply": "https://megarobo.zhiye.com/social/detail?jobAdId=d421dc85-fd78-4502-8018-c215bf039a3d"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "项目经理岗",
+            "location": "上海市",
+            "apply": "https://megarobo.zhiye.com/social/detail?jobAdId=3d5aaf78-64e7-4e22-b985-12511f39faf5"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "测试工程师岗",
+            "location": "江苏省·苏州市",
+            "apply": "https://megarobo.zhiye.com/social/detail?jobAdId=acb8aa93-195e-48e3-8fa5-5c3c698270ce"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "售后工程师（面板）",
+            "location": "广东省·深圳市",
+            "apply": "https://megarobo.zhiye.com/social/detail?jobAdId=02a8e893-52b5-4b47-8268-7c6d13997aec"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "系统工程师",
+            "location": "上海市",
+            "apply": "https://megarobo.zhiye.com/social/detail?jobAdId=bea6e376-bed9-4500-830e-7b77d219d1c4"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "电气工程师",
+            "location": "江苏省·苏州市",
+            "apply": "https://megarobo.zhiye.com/social/detail?jobAdId=357286af-d373-42ee-a0fd-b804dffd0c8e"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "软件开发工程师",
+            "location": "江苏省·苏州市",
+            "apply": "https://megarobo.zhiye.com/social/detail?jobAdId=b8987b4b-e46e-4665-b999-949ea08ee60e"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "机械工程师岗",
+            "location": "江苏省·苏州市",
+            "apply": "https://megarobo.zhiye.com/social/detail?jobAdId=d618a215-c0b9-4d9f-9f40-4424d121ccd1"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "研究员实习生（生命科学 & AI 实验室自动化）",
+            "location": "江苏省·苏州市",
+            "apply": "https://megarobo.zhiye.com/social/detail?jobAdId=1aa8080d-e816-4d7f-85de-0156e47c5d01"
+          }
+        ],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 9
+      },
+      {
+        "company_id": "galbot",
+        "name": "银河通用 Galbot",
+        "live": 89,
+        "new_in_window": 7,
+        "undated": 0,
+        "new_postings": [
+          {
+            "datePosted": "2026-12-07",
+            "title": "资深全栈工程师（3D资产与仿真平台）",
+            "location": null,
+            "apply": "https://app.mokahr.com/apply/yinhetongyong/165929#/job/4e2b7af9-774a-48c6-8cef-48bb051ffb75"
+          },
+          {
+            "datePosted": "2026-12-07",
+            "title": "Robotics Pre-Sales（韩国）",
+            "location": null,
+            "apply": "https://app.mokahr.com/apply/yinhetongyong/165929#/job/c8a90268-db10-49c3-be76-1b1dfc303eb4"
+          },
+          {
+            "datePosted": "2026-12-04",
+            "title": "日语商务专员",
+            "location": "北京市·海淀区",
+            "apply": "https://app.mokahr.com/apply/yinhetongyong/165929#/job/c477d3df-d617-4541-aafc-2410c6e25d01"
+          },
+          {
+            "datePosted": "2026-12-01",
+            "title": "嵌入式软件开发工程师",
+            "location": "北京市·海淀区",
+            "apply": "https://app.mokahr.com/apply/yinhetongyong/165929#/job/28f63b81-4525-4683-9478-9edf180c2ae4",
+            "date_in_previous_list": "2026-11-26"
+          },
+          {
+            "datePosted": "2026-12-01",
+            "title": "高级硬件工程师（数采设备）",
+            "location": "北京市·海淀区",
+            "apply": "https://app.mokahr.com/apply/yinhetongyong/165929#/job/5b5e3ebd-fb7b-4a52-ac9b-1865328b1acb",
+            "date_in_previous_list": "2026-11-25"
+          },
+          {
+            "datePosted": "2026-12-01",
+            "title": "高级传感器工程师（具身）",
+            "location": "广东·宝安区",
+            "apply": "https://app.mokahr.com/apply/yinhetongyong/165929#/job/83d8667d-6eae-4892-ae65-7cd0ff1b3364",
+            "date_in_previous_list": "2026-11-25"
+          },
+          {
+            "datePosted": "2026-12-01",
+            "title": "结构工程师-北京",
+            "location": "北京市·海淀区",
+            "apply": "https://app.mokahr.com/apply/yinhetongyong/165929#/job/c6d482bd-88b9-4f08-857e-a19964e93090",
+            "date_in_previous_list": "2026-11-25"
+          }
+        ],
+        "also_in_previous_list": 4,
+        "new_not_in_previous_list": 3
+      },
+      {
+        "company_id": "paxini",
+        "name": "帕西尼 PaXini",
+        "live": 116,
+        "new_in_window": 6,
+        "undated": 0,
+        "new_postings": [
+          {
+            "datePosted": "2026-12-03",
+            "title": "高级研究员",
+            "location": "广东省·深圳市",
+            "apply": "https://paxini.zhiye.com/social/detail?jobAdId=d8b7d184-53a3-46fa-99e4-c3af5d9e8db6"
+          },
+          {
+            "datePosted": "2026-12-03",
+            "title": "技术标准工程师",
+            "location": "广东省·深圳市",
+            "apply": "https://paxini.zhiye.com/social/detail?jobAdId=0cb6e828-f3d2-4875-86b4-946d630f1354"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "软件产品经理",
+            "location": "广东省·深圳市",
+            "apply": "https://paxini.zhiye.com/social/detail?jobAdId=f8f3bedc-5919-46ab-a238-d982009ce871"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "灵巧手系统工程师",
+            "location": "广东省·深圳市",
+            "apply": "https://paxini.zhiye.com/social/detail?jobAdId=ec8c95a3-8c4f-4b50-80c0-38192cebf616"
+          },
+          {
+            "datePosted": "2026-12-01",
+            "title": "核心器件选型开发工程师",
+            "location": "广东省·深圳市",
+            "apply": "https://paxini.zhiye.com/social/detail?jobAdId=d6ab47e1-2a1d-4714-8a87-2e4dbd977923"
+          },
+          {
+            "datePosted": "2026-12-01",
+            "title": "高级采购工程师",
+            "location": "广东省·深圳市",
+            "apply": "https://paxini.zhiye.com/social/detail?jobAdId=30910735-59a6-4fab-b69d-42b113cd05fc"
+          }
+        ],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 6
+      },
+      {
+        "company_id": "robotera",
+        "name": "星动纪元 Robot Era",
+        "live": 15,
+        "new_in_window": 1,
+        "undated": 0,
+        "new_postings": [
+          {
+            "datePosted": "2026-12-02",
+            "title": "灵巧手控制算法工程师",
+            "location": "北京市·海淀区",
+            "apply": "https://app.mokahr.com/apply/robotera/163877#/job/a7bacdae-0bf2-486b-9ad5-87d8193e660a"
+          }
+        ],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 1
+      },
+      {
+        "company_id": "astribot",
+        "name": "星尘智能 Astribot",
+        "live": 32,
+        "new_in_window": 1,
+        "undated": 0,
+        "new_postings": [
+          {
+            "datePosted": "2026-12-02",
+            "title": "大模型算法实习生（后训练）",
+            "location": null,
+            "apply": "https://app.mokahr.com/apply/astribot/144861#/job/1e9cfe61-813e-48b9-a6e5-414ca6aecb38"
+          }
+        ],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 1
+      },
+      {
+        "company_id": "geekplus",
+        "name": "极智嘉 Geek+",
+        "live": 50,
+        "new_in_window": 1,
+        "undated": 0,
+        "new_postings": [
+          {
+            "datePosted": "2026-12-07",
+            "title": "电气工程师-轮臂机器人",
+            "location": "北京市·朝阳区",
+            "apply": "https://app.mokahr.com/apply/geekplus/5030#/job/47a138b8-5c68-48d5-9495-f4e4aa969f3b"
+          }
+        ],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 1
+      },
+      {
+        "company_id": "mechmind",
+        "name": "梅卡曼德 Mech-Mind",
+        "live": 54,
+        "new_in_window": 1,
+        "undated": 0,
+        "new_postings": [
+          {
+            "datePosted": "2026-12-07",
+            "title": "光学工程师（工业检测/测量方向）(J10825)",
+            "location": "广东省·深圳市",
+            "apply": "https://mechmind.zhiye.com/social/detail?jobAdId=a29bc333-d4c9-40c1-9c44-f64354e7ff44"
+          }
+        ],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 1
+      },
+      {
+        "company_id": "yijiahe",
+        "name": "亿嘉和 YIJIAHE",
+        "live": 134,
+        "new_in_window": 0,
+        "undated": 0,
+        "new_postings": [],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 0
+      },
+      {
+        "company_id": "ubtrobot",
+        "name": "优必选 UBTECH",
+        "live": 32,
+        "new_in_window": 0,
+        "undated": 0,
+        "new_postings": [],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 0
+      },
+      {
+        "company_id": "fftai",
+        "name": "傅利叶 Fourier",
+        "live": 11,
+        "new_in_window": 0,
+        "undated": 0,
+        "new_postings": [],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 0
+      },
+      {
+        "company_id": "unitree",
+        "name": "宇树科技 Unitree",
+        "live": 39,
+        "new_in_window": 0,
+        "undated": 0,
+        "new_postings": [],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 0
+      },
+      {
+        "company_id": "keenon",
+        "name": "擎朗智能 Keenon",
+        "live": 7,
+        "new_in_window": 0,
+        "undated": 0,
+        "new_postings": [],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 0
+      },
+      {
+        "company_id": "siasun",
+        "name": "新松机器人 SIASUN",
+        "live": 15,
+        "new_in_window": 0,
+        "undated": 0,
+        "new_postings": [],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 0
+      },
+      {
+        "company_id": "galaxea",
+        "name": "星海图 Galaxea",
+        "live": 25,
+        "new_in_window": 0,
+        "undated": 0,
+        "new_postings": [],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 0
+      },
+      {
+        "company_id": "pudutech",
+        "name": "普渡科技 Pudu Robotics",
+        "live": 167,
+        "new_in_window": 0,
+        "undated": 0,
+        "new_postings": [],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 0
+      },
+      {
+        "company_id": "hairobotics",
+        "name": "海柔创新 Hai Robotics",
+        "live": 58,
+        "new_in_window": 0,
+        "undated": 0,
+        "new_postings": [],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 0
+      },
+      {
+        "company_id": "jaka",
+        "name": "节卡机器人 JAKA",
+        "live": 39,
+        "new_in_window": 0,
+        "undated": 0,
+        "new_postings": [],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 0
+      },
+      {
+        "company_id": "dobot",
+        "name": "越疆 Dobot",
+        "live": 97,
+        "new_in_window": 0,
+        "undated": 0,
+        "new_postings": [],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 0
+      },
+      {
+        "company_id": "magiclab",
+        "name": "魔法原子 MagicLab",
+        "live": 73,
+        "new_in_window": 0,
+        "undated": 0,
+        "new_postings": [],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 0
+      }
+    ],
+    "also_in_previous_list": 4,
+    "new_not_in_previous_list": 22
+  },
+  "overseas": {
+    "employers_with_live_postings": 20,
+    "live": 759,
+    "new_in_window": 46,
+    "undated": 0,
+    "by_employer": [
+      {
+        "company_id": "1x",
+        "name": "1X Technologies",
+        "live": 121,
+        "new_in_window": 8,
+        "undated": 0,
+        "new_postings": [
+          {
+            "datePosted": "2026-12-04",
+            "title": "Executive Business Partner - Chief Design Officer",
+            "location": "San Carlos, CA",
+            "apply": "https://jobs.ashbyhq.com/1x/49596586-8c77-4acd-9782-d23cdd5fc4d5/application"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "Staff Wireless Network Engineer",
+            "location": "San Carlos, CA",
+            "apply": "https://jobs.ashbyhq.com/1x/569e303c-db06-4d99-beaa-f0f546f2339f/application"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "Senior Workplace Platforms Lead - IT and Business Systems",
+            "location": "San Carlos, CA",
+            "apply": "https://jobs.ashbyhq.com/1x/aaf72252-0e28-4fa5-8a25-ec1191208f5b/application"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "Workstation Design Technician",
+            "location": "San Carlos, CA",
+            "apply": "https://jobs.ashbyhq.com/1x/a0e3ffb0-4868-4a9b-bc88-3fb180706a9d/application"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "People Operations Coordinator",
+            "location": "San Carlos, CA",
+            "apply": "https://jobs.ashbyhq.com/1x/903dab29-308e-4138-b168-02dc81ca8363/application"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "CNC Programmer",
+            "location": "Hayward, CA",
+            "apply": "https://jobs.ashbyhq.com/1x/b3ee4ff9-05e9-43f2-a525-592523d02bca/application"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "Project Controls Manager - Facilities and Construction",
+            "location": "San Carlos, CA",
+            "apply": "https://jobs.ashbyhq.com/1x/e92ac466-81be-41f4-ab3a-31347dfa1308/application"
+          },
+          {
+            "datePosted": "2026-12-01",
+            "title": "Robotics Deployment Engineer",
+            "location": "San Carlos, CA",
+            "apply": "https://jobs.ashbyhq.com/1x/93ffa012-5a89-4335-9231-77e96e18adfa/application"
+          }
+        ],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 8
+      },
+      {
+        "company_id": "pathrobotics",
+        "name": "Path Robotics",
+        "live": 66,
+        "new_in_window": 7,
+        "undated": 0,
+        "new_postings": [
+          {
+            "datePosted": "2026-12-04",
+            "title": "Data Engineer, ML Ops (Perception)",
+            "location": "Columbus, OH",
+            "apply": "https://boards.greenhouse.io/pathrobotics/jobs/8973142002?gh_jid=8973142002"
+          },
+          {
+            "datePosted": "2026-12-04",
+            "title": "Senior Software Engineer, ML Inference Runtime",
+            "location": "Columbus, Ohio",
+            "apply": "https://boards.greenhouse.io/pathrobotics/jobs/8973187002?gh_jid=8973187002"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "Associate Account Executive",
+            "location": "Columbus, Ohio",
+            "apply": "https://boards.greenhouse.io/pathrobotics/jobs/8969156002?gh_jid=8969156002"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "Director of Revenue Operations",
+            "location": "Remote",
+            "apply": "https://boards.greenhouse.io/pathrobotics/jobs/8968968002?gh_jid=8968968002"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "Engineering Manager, Application Services",
+            "location": "Columbus, Ohio",
+            "apply": "https://boards.greenhouse.io/pathrobotics/jobs/8937704002?gh_jid=8937704002"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "Sales Development Representative Manager",
+            "location": "Columbus, Ohio",
+            "apply": "https://boards.greenhouse.io/pathrobotics/jobs/8969092002?gh_jid=8969092002"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "Senior Machine Learning Engineer  (World Models, Robot Learning, Reinforcement Learning)",
+            "location": "Columbus, OH / San Francisco, CA",
+            "apply": "https://boards.greenhouse.io/pathrobotics/jobs/8968350002?gh_jid=8968350002"
+          }
+        ],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 7
+      },
+      {
+        "company_id": "andromeda-robotics",
+        "name": "Andromeda Robotics",
+        "live": 15,
+        "new_in_window": 5,
+        "undated": 0,
+        "new_postings": [
+          {
+            "datePosted": "2026-12-03",
+            "title": "Staff ML Engineer, Speech Modeling",
+            "location": "San Francisco, California, United States",
+            "apply": "https://apply.workable.com/j/0F022D01CE/apply"
+          },
+          {
+            "datePosted": "2026-12-01",
+            "title": "Robotics SW Engineer, Mission Autonomy",
+            "location": "San Francisco, California, United States",
+            "apply": "https://apply.workable.com/j/9DC8822060/apply"
+          },
+          {
+            "datePosted": "2026-12-01",
+            "title": "Founding Enterprise Sales Executive",
+            "location": "San Francisco, California, United States",
+            "apply": "https://apply.workable.com/j/31C1E2A4E3/apply"
+          },
+          {
+            "datePosted": "2026-12-01",
+            "title": "Business Operations Lead",
+            "location": "San Francisco, California, United States",
+            "apply": "https://apply.workable.com/j/2B14928226/apply",
+            "date_in_previous_list": "2026-11-24"
+          },
+          {
+            "datePosted": "2026-12-01",
+            "title": "Modeling & Simulation Engineer, Robotics",
+            "location": "San Francisco, California, United States",
+            "apply": "https://apply.workable.com/j/C701F95C7C/apply"
+          }
+        ],
+        "also_in_previous_list": 1,
+        "new_not_in_previous_list": 4
+      },
+      {
+        "company_id": "apptronik",
+        "name": "Apptronik",
+        "live": 79,
+        "new_in_window": 5,
+        "undated": 0,
+        "new_postings": [
+          {
+            "datePosted": "2026-12-04",
+            "title": "Robotics Engineer - Actuation",
+            "location": "Austin, TX",
+            "apply": "https://boards.greenhouse.io/apptronik/jobs/6281148004?gh_jid=6281148004"
+          },
+          {
+            "datePosted": "2026-12-04",
+            "title": "Robot Learning Engineer - Dexterous Manipulation",
+            "location": "Austin, TX",
+            "apply": "https://boards.greenhouse.io/apptronik/jobs/6281228004?gh_jid=6281228004"
+          },
+          {
+            "datePosted": "2026-12-04",
+            "title": "Staff Robotics Engineer - Humanoid Controls",
+            "location": "Austin, TX",
+            "apply": "https://boards.greenhouse.io/apptronik/jobs/6280772004?gh_jid=6280772004"
+          },
+          {
+            "datePosted": "2026-12-04",
+            "title": "Staff Robotics Engineer - Humanoid Controls",
+            "location": "Sunnyvale, CA",
+            "apply": "https://boards.greenhouse.io/apptronik/jobs/6280476004?gh_jid=6280476004"
+          },
+          {
+            "datePosted": "2026-12-03",
+            "title": "Staff Mechanical Engineer - Robot Hand Structures Tech Lead",
+            "location": "Austin, TX",
+            "apply": "https://boards.greenhouse.io/apptronik/jobs/6280159004?gh_jid=6280159004"
+          }
+        ],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 5
+      },
+      {
+        "company_id": "agilityrobotics",
+        "name": "Agility Robotics",
+        "live": 64,
+        "new_in_window": 4,
+        "undated": 0,
+        "new_postings": [
+          {
+            "datePosted": "2026-12-04",
+            "title": "Senior Helpdesk Technician",
+            "location": "Onsite- Pittsburgh, PA",
+            "apply": "https://boards.greenhouse.io/embed/job_app?for=agilityrobotics&token=6280680004"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "Director, Functional Safety Engineering",
+            "location": "Hybrid- Fremont, CA",
+            "apply": "https://boards.greenhouse.io/embed/job_app?for=agilityrobotics&token=6274146004"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "Senior Corporate Communications Manager",
+            "location": "Remote",
+            "apply": "https://boards.greenhouse.io/embed/job_app?for=agilityrobotics&token=6278443004"
+          },
+          {
+            "datePosted": "2026-12-01",
+            "title": "Software Engineer, AI Perception",
+            "location": "Hybrid- Any Office (Fremont, CA, Salem, OR, or Pittsburgh, PA)",
+            "apply": "https://boards.greenhouse.io/embed/job_app?for=agilityrobotics&token=6236372004"
+          }
+        ],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 4
+      },
+      {
+        "company_id": "figureai",
+        "name": "Figure",
+        "live": 103,
+        "new_in_window": 4,
+        "undated": 0,
+        "new_postings": [
+          {
+            "datePosted": "2026-12-04",
+            "title": "CNC Machinist",
+            "location": "San Jose, CA",
+            "apply": "https://job-boards.greenhouse.io/figureai/jobs/4734056006"
+          },
+          {
+            "datePosted": "2026-12-04",
+            "title": "Senior Manager, Enterprise Accounts",
+            "location": "San Jose, CA",
+            "apply": "https://job-boards.greenhouse.io/figureai/jobs/4734031006"
+          },
+          {
+            "datePosted": "2026-12-03",
+            "title": "Senior/Staff Software Engineer, Development Productivity",
+            "location": "San Jose, CA",
+            "apply": "https://job-boards.greenhouse.io/figureai/jobs/4733823006"
+          },
+          {
+            "datePosted": "2026-12-01",
+            "title": "Business Development, Field Partnerships (SP)",
+            "location": "São Paulo, Brazil",
+            "apply": "https://job-boards.greenhouse.io/figureai/jobs/4732116006"
+          }
+        ],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 4
+      },
+      {
+        "company_id": "dynarobotics",
+        "name": "Dyna Robotics",
+        "live": 28,
+        "new_in_window": 3,
+        "undated": 0,
+        "new_postings": [
+          {
+            "datePosted": "2026-12-02",
+            "title": "NPI Engineer, US Manufacturing",
+            "location": "Redwood City, CA",
+            "apply": "https://jobs.ashbyhq.com/dyna-robotics/a4fef068-2845-41b2-ac3e-3db93d67ef9e/application"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "Head of US Manufacturing",
+            "location": "Austin, TX",
+            "apply": "https://jobs.ashbyhq.com/dyna-robotics/28c07463-3d1f-4b16-a5e3-1c2f449b3ab3/application"
+          },
+          {
+            "datePosted": "2026-12-01",
+            "title": "Robot Safety Operator - Bellvue, WA",
+            "location": "Customer Site",
+            "apply": "https://jobs.ashbyhq.com/dyna-robotics/07330a37-aa35-4825-9080-66b29256a2fb/application"
+          }
+        ],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 3
+      },
+      {
+        "company_id": "agile-robots",
+        "name": "Agile Robots",
+        "live": 2,
+        "new_in_window": 2,
+        "undated": 0,
+        "new_postings": [
+          {
+            "datePosted": "2026-12-02",
+            "title": "Senior Communications & Content Manager",
+            "location": "Palo Ato, California, United States",
+            "apply": "https://apply.workable.com/j/10E7794FBC/apply"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "Senior Program Manager- Robotics & Automation",
+            "location": "Palo Ato, California, United States",
+            "apply": "https://apply.workable.com/j/3F73B65B99/apply"
+          }
+        ],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 2
+      },
+      {
+        "company_id": "flexion-robotics",
+        "name": "Flexion Robotics",
+        "live": 12,
+        "new_in_window": 2,
+        "undated": 0,
+        "new_postings": [
+          {
+            "datePosted": "2026-12-02",
+            "title": "Research Intern - World Representations",
+            "location": "Zürich, Zurich, Switzerland; San Francisco, California, United States",
+            "apply": "https://apply.workable.com/j/41D551E5FD/apply"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "Research Scientist / Engineer - World Representations",
+            "location": "Zürich, Zurich, Switzerland; San Francisco, California, United States",
+            "apply": "https://apply.workable.com/j/6AC521ADAB/apply"
+          }
+        ],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 2
+      },
+      {
+        "company_id": "standardbots",
+        "name": "Standard Bots",
+        "live": 23,
+        "new_in_window": 2,
+        "undated": 0,
+        "new_postings": [
+          {
+            "datePosted": "2026-12-06",
+            "title": "Electrical Engineering Manager (Onsite)",
+            "location": "Glen Cove, NY",
+            "apply": "https://jobs.ashbyhq.com/StandardBots/c929479b-1444-4caf-8e84-a0ae2d3055ab/application"
+          },
+          {
+            "datePosted": "2026-12-02",
+            "title": "Seasonal Production Operations Associate (Glen Cove, NY)",
+            "location": "Glen Cove, NY",
+            "apply": "https://jobs.ashbyhq.com/StandardBots/ac970483-5eb1-4f34-848c-29bc5e6de78d/application"
+          }
+        ],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 2
+      },
+      {
+        "company_id": "carbonrobotics",
+        "name": "Carbon Robotics",
+        "live": 6,
+        "new_in_window": 1,
+        "undated": 0,
+        "new_postings": [
+          {
+            "datePosted": "2026-12-04",
+            "title": "Materials and Manufacturing Technician",
+            "location": "Richland, WA",
+            "apply": "https://jobs.ashbyhq.com/carbon-robotics/a39fec6a-db8b-458e-b9b2-05a708390556/application"
+          }
+        ],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 1
+      },
+      {
+        "company_id": "cobot",
+        "name": "Collaborative Robotics",
+        "live": 11,
+        "new_in_window": 1,
+        "undated": 0,
+        "new_postings": [
+          {
+            "datePosted": "2026-12-04",
+            "title": "Site Operations Lead, AI Data Collection",
+            "location": "Santa Clara",
+            "apply": "https://jobs.ashbyhq.com/cobot/6c31fb6f-7330-4bc2-981c-e926fdf79bfa/application"
+          }
+        ],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 1
+      },
+      {
+        "company_id": "dexterity",
+        "name": "Dexterity",
+        "live": 10,
+        "new_in_window": 1,
+        "undated": 0,
+        "new_postings": [
+          {
+            "datePosted": "2026-12-02",
+            "title": "Electrical Engineer III - Robotics Hardware",
+            "location": "Redwood City, CA",
+            "apply": "https://jobs.lever.co/dexterity/06f8ccfa-e222-45b5-b9e0-3ec8d9ac5800/apply"
+          }
+        ],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 1
+      },
+      {
+        "company_id": "skildai",
+        "name": "Skild AI",
+        "live": 56,
+        "new_in_window": 1,
+        "undated": 0,
+        "new_postings": [
+          {
+            "datePosted": "2026-12-03",
+            "title": "Manufacturing Test Technician",
+            "location": "San Mateo, CA",
+            "apply": "https://job-boards.greenhouse.io/skildai-careers/jobs/5499875008"
+          }
+        ],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 1
+      },
+      {
+        "company_id": "ambirobotics",
+        "name": "Ambi Robotics",
+        "live": 4,
+        "new_in_window": 0,
+        "undated": 0,
+        "new_postings": [],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 0
+      },
+      {
+        "company_id": "fieldai",
+        "name": "Field AI",
+        "live": 69,
+        "new_in_window": 0,
+        "undated": 0,
+        "new_postings": [],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 0
+      },
+      {
+        "company_id": "generalist",
+        "name": "Generalist AI",
+        "live": 38,
+        "new_in_window": 0,
+        "undated": 0,
+        "new_postings": [],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 0
+      },
+      {
+        "company_id": "palrobotics",
+        "name": "PAL Robotics",
+        "live": 1,
+        "new_in_window": 0,
+        "undated": 0,
+        "new_postings": [],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 0
+      },
+      {
+        "company_id": "physicalintelligence",
+        "name": "Physical Intelligence",
+        "live": 45,
+        "new_in_window": 0,
+        "undated": 0,
+        "new_postings": [],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 0
+      },
+      {
+        "company_id": "robotec-ai",
+        "name": "Robotec.ai",
+        "live": 6,
+        "new_in_window": 0,
+        "undated": 0,
+        "new_postings": [],
+        "also_in_previous_list": 0,
+        "new_not_in_previous_list": 0
+      }
+    ],
+    "also_in_previous_list": 1,
+    "new_not_in_previous_list": 45
+  },
+  "previous_window": [
+    "2026-11-23",
+    "2026-11-30"
+  ]
+}

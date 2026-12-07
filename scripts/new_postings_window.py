@@ -11,6 +11,13 @@ and never counted as new. Rows published and already closed inside the window ar
 counted either: this is "live now and first published in the window".
 
     python scripts/new_postings_window.py --db openhire-index.db --days 30 [--json] [--list]
+        [--previous last-weeks-list.json]
+
+--previous (with --list): a posting whose apply link was already in the previous window's
+list is marked and counted apart (2026-12-07: four postings listed as new on 11-30 came
+back a week later with the same link and a posting date of 12-01 in the employer's system).
+What is measured is that the date on the same posting differs between two snapshots; why it
+differs is not, so the output says nothing about it.
 """
 
 from __future__ import annotations
@@ -78,14 +85,43 @@ def count(db_path: str, days: int = 30, with_list: bool = False) -> dict:
     }
 
 
+def mark_previous(out: dict, previous: dict) -> dict:
+    """Mark each listed posting that the previous list already carried (same apply link) with
+    the date it had there, and count those apart: `also_in_previous_list` and
+    `new_not_in_previous_list` per employer and per region. Both must be --list outputs."""
+    seen = {p["apply"]: p["datePosted"] for side in ("cn", "overseas")
+            for e in previous[side]["by_employer"] for p in e.get("new_postings", []) if p.get("apply")}
+    for side in ("cn", "overseas"):
+        region_again = 0
+        for e in out[side]["by_employer"]:
+            again = 0
+            for posting in e.get("new_postings", []):
+                if posting.get("apply") in seen:
+                    posting["date_in_previous_list"] = seen[posting["apply"]]
+                    again += 1
+            e["also_in_previous_list"] = again
+            e["new_not_in_previous_list"] = e["new_in_window"] - again
+            region_again += again
+        out[side]["also_in_previous_list"] = region_again
+        out[side]["new_not_in_previous_list"] = out[side]["new_in_window"] - region_again
+    out["previous_window"] = previous["window"]
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--db", required=True)
     ap.add_argument("--days", type=int, default=30)
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--list", action="store_true", help="also list each new posting (title, place, date, apply link)")
+    ap.add_argument("--previous", help="the previous window's --list --json output: postings it already "
+                                       "carried are marked and counted apart")
     a = ap.parse_args(argv)
+    if a.previous and not a.list:
+        ap.error("--previous needs --list")
     out = count(a.db, a.days, with_list=a.list)
+    if a.previous:
+        out = mark_previous(out, json.loads(Path(a.previous).read_text(encoding="utf-8")))
     if a.json:
         print(json.dumps(out, ensure_ascii=False, indent=2))
         return 0
@@ -93,11 +129,13 @@ def main(argv: list[str] | None = None) -> int:
     for key in ("cn", "overseas"):
         r = out[key]
         print(f"{key}: {r['employers_with_live_postings']} employers, live {r['live']}, "
-              f"new in {a.days} days {r['new_in_window']}, undated {r['undated']}")
+              f"new in {a.days} days {r['new_in_window']}, undated {r['undated']}"
+              + (f", of the new {r['also_in_previous_list']} were in the previous list" if a.previous else ""))
         for e in r["by_employer"]:
             print(f"  {e['name']:<28} live {e['live']:>4}  new {e['new_in_window']:>3}  undated {e['undated']}")
             for p in e.get("new_postings", []):
-                print(f"      {p['datePosted']}  {p['title']}  [{p['location'] or ''}]  {p['apply']}")
+                was = f"  (in the previous list as {p['date_in_previous_list']})" if "date_in_previous_list" in p else ""
+                print(f"      {p['datePosted']}  {p['title']}  [{p['location'] or ''}]  {p['apply']}{was}")
     return 0
 
 

@@ -12,7 +12,7 @@
 
 **OpenHire is a job-search command pack that brings its own data.** Eight commands for your AI assistant (ChatGPT, Claude, 豆包 Doubao, DeepSeek, Cursor, 腾讯 WorkBuddy): find postings, check one before you apply, see how it fits your CV, tailor the CV, follow what you applied to, prepare the interview, look at pay.
 
-Other packs help you rewrite a CV. This one first tells you whether the posting is still there, how long it has been up, and what the employer published and took down in the last 30 days. Every answer is read from the employer's own hiring system, with the employer's own dates: 222 employers and 25,790 live postings on the 2026-11-30 index ([numbers.json](https://gzchenhao.github.io/openhire/numbers.json)), re-read every week. No account, no signup, no résumé upload.
+Other packs help you rewrite a CV. This one first tells you whether the posting is still there, how long it has been up, and what the employer published and took down in the last 30 days. Every answer is read from the employer's own hiring system, with the employer's own dates: 222 employers and 25,604 live postings on the 2026-12-07 index ([numbers.json](https://gzchenhao.github.io/openhire/numbers.json)), re-read every week. No account, no signup, no résumé upload.
 
 <p align="center"><img src="https://raw.githubusercontent.com/gzchenhao/openhire/main/docs/img/posting-check-en.png" alt="A posting check: status live, 76 days up, the employer's last 30 days, stated pay beside comparable postings" width="660"></p>
 <p align="center"><sub><b>The posting check</b> (<code>job-check</code>, or just ask "is this job still open?"). A real posting on the 2026-11-30 index; three more sections follow: what it asks for, what to confirm before you apply, and what nobody can see. Facts with dates, never a verdict.</sub></p>
@@ -129,7 +129,7 @@ What do senior perception roles in autonomous driving pay, in USD?
 Which HR and recruiting roles are open at robotics companies? Company, city and posting date
 ```
 
-- **New graduates:** say your graduation year. The assistant keeps only postings that say campus hiring, internship or no experience required, and every result states the lowest degree and the fewest years the posting requires, from its own words (882 such live postings on the 2026-11-30 index).
+- **New graduates:** say your graduation year. The assistant keeps only postings that say campus hiring, internship or no experience required, and every result states the lowest degree and the fewest years the posting requires, from its own words (891 such live postings on the 2026-12-07 index).
 - **Work visas:** every result carries what the posting itself says about sponsorship, quoted, or says that the posting does not say.
 - **HR and recruiting roles** have their own family, so a recruiter can search their own market.
 - **Mainland China without a proxy:** when GitHub is unreachable the index downloads from a mirror on CNB (Tencent) by itself, same file, same checks.
