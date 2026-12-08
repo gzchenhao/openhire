@@ -146,7 +146,7 @@ MCP 设置即可；Cherry Studio 里是「设置 → MCP 服务器 → 添加 �
 > company name or domain, a board URL, the anonymous fingerprint), never a résumé; it keeps no
 > query log; watches live in its index keyed by your fingerprint and are deleted whenever the host is
 > redeployed for a release (often several times a week). The local install above
-> remains the recommended path, because there nothing of a search leaves your machine.
+> remains the recommended path, because there nothing of a search reaches us.
 > Details in [PRIVACY.md](PRIVACY.md) §3.
 >
 > **Self-host the same thing:** `OPENHIRE_HOSTED=1 ohp serve --transport streamable-http --host 0.0.0.0 --port 8000`
@@ -362,7 +362,7 @@ Every listing is valid `schema.org/JobPosting`, plus:
 
 | | |
 |---|---|
-| **Résumé / PII upload** | **never** — matching runs locally; a résumé never transits the server, and we never store one |
+| **Résumé / PII upload** | **never**: matching is done on your side (your own assistant, or the CLI); a résumé never transits the server, and we never store one |
 | **What the server sees** | one anonymous, client-generated fingerprint + hard filters |
 | **Repo scan** | local-only · personal projects · explicit consent · opt-out anytime |
 | **Job sources** | first-party only: employer career pages + public ATS APIs (Greenhouse / Lever / Ashby) |
@@ -403,7 +403,7 @@ who want their listing activity represented accurately can [claim their tenant](
 
 **Does my résumé actually go through the server — really?**
 No. There is no résumé anywhere in the protocol. `authorize_application` has no résumé/file
-parameter (it structurally cannot accept one), matching runs on your machine, and the only thing
+parameter (it structurally cannot accept one), matching is done on your side (your own assistant, or the CLI), and the only thing
 that ever transits the server is an anonymous fingerprint the client generates, like `#a3f9-k2p7-x8q1`. This is enforced by
 `tests/test_privacy.py`, and the published snapshot carries **zero** user data (`tests/test_snapshot.py`).
 

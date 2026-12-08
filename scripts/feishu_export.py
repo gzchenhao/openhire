@@ -3,7 +3,7 @@ employer's OWN app credentials, on the employer's own machine. Nothing else.
 
 This is the second of the two hand-over options in the employer letter: the employer keeps
 its app_id / app_secret, runs this file, and sends us the JSON it prints. The credentials
-never leave their machine, which is the same logic as "your résumé never leaves yours".
+never leave their machine, which is the same logic as "your résumé never reaches us".
 
 What it calls (Feishu open platform, documented, read-only):
   POST https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal

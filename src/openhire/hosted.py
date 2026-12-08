@@ -211,7 +211,7 @@ def landing_html() -> str:
     date_line = f'<p class="page-date">{e(as_of_raw)}</p>\n' if as_of_raw else ""
     zh = f"""{date_line}<h1>OpenHire · 托管 MCP 端点</h1>
 <p class="dim">已读不回？先看岗位还在不在。公司用 AI 筛你，你也用 AI 筛公司。</p>
-<p>让 AI 助手直接从雇主自己的系统里替你找工作，简历不出你的电脑。岗位还在不在，公司真不真，投之前先查一遍。</p>
+<p>让 AI 助手直接从雇主自己的系统里替你找工作，简历不经过我们。岗位还在不在，公司真不真，投之前先查一遍。</p>
 <p>MCP 地址：<code>{endpoint}</code>（streamable HTTP，不用登录）</p>
 <p class="dim">版本 {e(__version__)} · 索引 {companies} 家雇主、{jobs:,} 条岗位 · 数据日期 {e(as_of_raw or "尚未加载")}</p>
 <h2>接入</h2>
@@ -219,7 +219,7 @@ def landing_html() -> str:
 <ul>
 <li><p class="lead">ChatGPT（付费档）</p><p>打开 设置 → 连接器 → 高级。打开开发者模式。新建连接器：名称填 <code>OpenHire</code>，地址填 <code>{endpoint}</code>，认证选无。开新对话，打开这个连接器，再提问。</p></li>
 <li><p class="lead">能填网址的 MCP 客户端</p><p>豆包自定义连接器、Cherry Studio、Cline、Cursor 等：把 <code>{endpoint}</code> 加成 streamable-HTTP 服务器。</p></li>
-<li><p class="lead">装在自己电脑上（推荐）</p><p>运行 <code>uvx openhire serve</code>。在 Claude、豆包、DeepSeek（经 Cherry Studio / Chatbox）、Cursor 或腾讯 WorkBuddy 里加一行配置。搜索内容不出你的电脑。</p></li>
+<li><p class="lead">装在自己电脑上（推荐）</p><p>运行 <code>uvx openhire serve</code>。在 Claude、豆包、DeepSeek（经 Cherry Studio / Chatbox）、Cursor 或腾讯 WorkBuddy 里加一行配置。搜索内容不经过我们。</p></li>
 </ul>
 <h2>页面</h2>
 <ul>
@@ -242,7 +242,7 @@ def landing_html() -> str:
 <p class="dim">数据有误或想更正贵公司的岗位状态？<a href="{claim}">雇主认领入口</a>，免费，也可以直接要求我们把贵公司从索引中移除。</p>"""
     en = f"""{date_line}<h1>OpenHire · hosted MCP endpoint</h1>
 <p class="dim">Companies screen you with AI. Screen them back. Ghosted? Check whether the job is still open first.</p>
-<p>Let an AI assistant find jobs for you in employers' own systems. Your résumé stays on your computer. Is the job still open? Is the company real? Check both before you apply.</p>
+<p>Let an AI assistant find jobs for you in employers' own systems. Your résumé never reaches us. Is the job still open? Is the company real? Check both before you apply.</p>
 <p>MCP endpoint: <code>{endpoint}</code> (streamable HTTP, no authentication)</p>
 <p class="dim">Version {e(__version__)} · index {companies} employers, {jobs:,} postings · data as of {e(as_of_raw or "not loaded yet")}</p>
 <h2>Connect</h2>
@@ -250,7 +250,7 @@ def landing_html() -> str:
 <ul>
 <li><p class="lead">ChatGPT (paid plans)</p><p>Open Settings → Connectors → Advanced. Turn on Developer mode. Create a connector: name <code>OpenHire</code>, URL <code>{endpoint}</code>, authentication none. Start a new chat, turn on the connector, and ask.</p></li>
 <li><p class="lead">MCP clients that take a URL</p><p>Doubao custom connector, Cherry Studio, Cline, Cursor and others: add <code>{endpoint}</code> as a streamable-HTTP server.</p></li>
-<li><p class="lead">On your own computer (recommended)</p><p>Run <code>uvx openhire serve</code>. Add one line of config in Claude, Doubao, DeepSeek (via Cherry Studio / Chatbox), Cursor or Tencent WorkBuddy. Searches stay on your computer.</p></li>
+<li><p class="lead">On your own computer (recommended)</p><p>Run <code>uvx openhire serve</code>. Add one line of config in Claude, Doubao, DeepSeek (via Cherry Studio / Chatbox), Cursor or Tencent WorkBuddy. Nothing of a search reaches us.</p></li>
 </ul>
 <h2>Pages</h2>
 <ul>

@@ -108,7 +108,7 @@ def test_landing_page_states_the_posture_and_the_endpoint(client):
     docs = Path(__file__).resolve().parents[1] / "docs" / "portals.html"
     assert docs.read_text(encoding="utf-8") == portals.text
     assert hosted.PRIVACY_URL in page and hosted.REPO_URL in page
-    assert "简历不出你的电脑" in page
+    assert "简历不经过我们" in page and "简历不出你的电脑" not in page
     assert "No résumé, name, email or phone" in page
     assert "ChatGPT" in page and "uvx openhire serve" in page
 

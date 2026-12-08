@@ -6,7 +6,7 @@
 
 > **Companies screen you with AI. Screen them back.**
 >
-> **Let your AI assistant find jobs straight from employers' own systems, with your résumé never leaving your computer.** Is the job still open? Is the company real? Check both before you apply.
+> **Let your AI assistant find jobs straight from employers' own systems. Your résumé never reaches us.** Is the job still open? Is the company real? Check both before you apply.
 
 [![GitHub stars](https://img.shields.io/github/stars/gzchenhao/openhire?style=flat&color=E3B341)](https://github.com/gzchenhao/openhire/stargazers) ![MCP 1.0](https://img.shields.io/badge/MCP-1.0-58A6FF) ![privacy: local-first](https://img.shields.io/badge/privacy-local--first-3FB950) ![python ≥ 3.11](https://img.shields.io/badge/python-%E2%89%A5%203.11-C9D1D9) ![license: MIT](https://img.shields.io/badge/license-MIT-C9D1D9) ![223 employers hiring](https://img.shields.io/badge/employers%20hiring-223-E3B341) [![OpenHire on Glama](https://glama.ai/mcp/servers/gzchenhao/openhire/badges/score.svg)](https://glama.ai/mcp/servers/gzchenhao/openhire)
 
@@ -53,13 +53,13 @@ Then `/openhire:job-setup`. Needs [uv](https://docs.astral.sh/uv/) on your PATH.
 
 Add an MCP server of type streamable HTTP at `https://openhire-vlny.onrender.com/mcp`, no token. In ChatGPT (paid plans): Settings → Connectors → Advanced → Developer mode → Create. This hosted copy is a free instance: the first request after a quiet spell can take up to a minute, and watches and noted postings kept there are wiped at each redeploy. It sees only tool arguments, never a résumé ([privacy policy](https://github.com/gzchenhao/openhire/blob/main/docs/PRIVACY.md) §3).
 
-**3. On your own machine: any MCP client (recommended, nothing of a search leaves your computer)**
+**3. On your own machine: any MCP client (recommended, nothing of a search reaches us)**
 
 ```json
 { "mcpServers": { "openhire": { "command": "uvx", "args": ["openhire@latest", "serve"] } } }
 ```
 
-Needs [uv](https://docs.astral.sh/uv/). The server downloads the public index (about 60 MB) by itself on first start. On Claude Desktop, download [`openhire-0.9.6.mcpb`](https://github.com/gzchenhao/openhire/releases/latest) and double-click it: no terminal, no Python. On Cursor: [![Install MCP Server in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=openhire&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyJvcGVuaGlyZUBsYXRlc3QiLCJzZXJ2ZSJdfQ==)
+Needs [uv](https://docs.astral.sh/uv/). The server downloads the public index (about 60 MB) by itself on first start. On Claude Desktop, download [`openhire-0.9.7.mcpb`](https://github.com/gzchenhao/openhire/releases/latest) and double-click it: no terminal, no Python. On Cursor: [![Install MCP Server in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=openhire&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyJvcGVuaGlyZUBsYXRlc3QiLCJzZXJ2ZSJdfQ==)
 
 Not sure which steps are yours? The [connect guide](https://gzchenhao.github.io/openhire/connect.html) asks which assistant you use (ChatGPT, Claude, 豆包, DeepSeek, Cursor, 腾讯 WorkBuddy, VS Code) and shows only that one's steps. Every client's configuration is in the [reference](https://github.com/gzchenhao/openhire/blob/main/docs/reference.md#works-with).
 
@@ -106,7 +106,7 @@ It tells you whether the posting is still there, never whether the employer read
 
 ## Three things OpenHire never does
 
-1. **No résumé, ever.** Your résumé stays on your machine. Only an anonymous, client-generated fingerprint and a job id ever cross the wire; the protocol has no résumé field, an extra `resume` argument is refused, and CI pins it. Three commands (`job-fit`, `job-tailor`, `job-interview`) have your own assistant read your CV. A cloud assistant processes what it reads under its own privacy settings, and the commands say so before the first read. OpenHire still receives nothing.
+1. **No résumé, ever.** Your résumé never reaches us. Only an anonymous, client-generated fingerprint and a job id ever cross the wire; the protocol has no résumé field, an extra `resume` argument is refused, and CI pins it. Three commands (`job-fit`, `job-tailor`, `job-interview`) have your own assistant read your CV. A cloud assistant processes what it reads under its own privacy settings, and the commands say so before the first read. OpenHire still receives nothing.
 2. **Never applies for you.** It hands you the employer's own apply page and never submits anything to any ATS. Even our own tests only GET the form once and stop.
 3. **No tracking.** No analytics, no view counting, no telemetry. The server keeps one anonymous authorization record (fingerprint + job id) and nothing about who you are; the index itself runs on your machine.
 
@@ -219,11 +219,11 @@ rebuild re-applies them instead of quietly dropping them.
 
 ## Privacy Policy
 
-Short version: **there is no résumé field in the protocol**, matching runs on your machine, and the only user-originated value the server ever stores is an anonymous client-generated fingerprint. No analytics, no telemetry, no third-party sharing. Full policy: [docs/PRIVACY.md](https://github.com/gzchenhao/openhire/blob/main/docs/PRIVACY.md).
+Short version: **there is no résumé field in the protocol**, matching is done on your side (your own assistant, or the CLI), and the only user-originated value the server ever stores is an anonymous client-generated fingerprint. No analytics, no telemetry, no third-party sharing. Full policy: [docs/PRIVACY.md](https://github.com/gzchenhao/openhire/blob/main/docs/PRIVACY.md).
 
 ## Three rules this project will never break
 
-1. Your résumé stays on your machine: it never transits the server, and we never store it.
+1. Your résumé never reaches us: it never transits the server, and we never store it.
 2. Ranking is not for sale: it is only `f(match_quality, freshness)`, a locked pure function.
 3. Employers pay only for authorized, delivered outcomes, never for exposure. (There is no billing code at all today.)
 
@@ -235,7 +235,7 @@ These are enforced by CI (`tests/test_privacy.py`, `tests/test_ranking.py`, `tes
 Directly from employers' own public ATS APIs and career sites, the same endpoints that power their careers pages. No third-party job boards. `verified_at` records the last time each posting was confirmed live, and the public index is refreshed every week.
 
 **Does my résumé go through the server?**
-No. There is no résumé anywhere in the protocol. `authorize_application` has no résumé or file parameter, matching runs on your machine, and the only thing that transits the server is an anonymous fingerprint. `tests/test_privacy.py` enforces it, and the published snapshot carries zero user data.
+No. There is no résumé anywhere in the protocol. `authorize_application` has no résumé or file parameter, matching is done on your side (your own assistant, or the CLI), and the only thing that transits the server is an anonymous fingerprint. `tests/test_privacy.py` enforces it, and the published snapshot carries zero user data.
 
 **Does it tell me a posting is fake?**
 No, and nothing honest can. It reports what was measured: still up or taken down, days up, how that compares with the employer's other postings. A long-open role can be a standing talent pool, a hard-to-fill role or one nobody took down; from outside they look the same.

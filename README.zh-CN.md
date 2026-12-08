@@ -4,7 +4,7 @@
 
 > **已读不回？先看岗位还在不在。** 公司用 AI 筛你，你也用 AI 筛公司。
 >
-> **让 AI 助手直接从雇主自己的系统里替你找工作，简历不出你的电脑。** 岗位还在不在，公司真不真，投之前先查一遍。
+> **让 AI 助手直接从雇主自己的系统里替你找工作，简历不经过我们。** 岗位还在不在，公司真不真，投之前先查一遍。
 
 [![GitHub stars](https://img.shields.io/github/stars/gzchenhao/openhire?style=flat&color=E3B341)](https://github.com/gzchenhao/openhire/stargazers) ![MCP 1.0](https://img.shields.io/badge/MCP-1.0-58A6FF) ![privacy: local-first](https://img.shields.io/badge/privacy-local--first-3FB950) ![license: MIT](https://img.shields.io/badge/license-MIT-C9D1D9)
 
@@ -49,7 +49,7 @@
 
 在助手的设置里添加 MCP 服务器，类型选流式 HTTP，地址填 `https://openhire-vlny.onrender.com/mcp`，不用令牌。ChatGPT（付费档）在 设置 → 连接器 → 高级 → 开发者模式 里新建连接器。这个托管端点是免费实例：一段时间没人用之后，第一次请求可能要等一分钟；存在它上面的盯岗和投递记录，每次重新部署都会清空。它只看得到工具参数，看不到简历（[隐私说明](https://github.com/gzchenhao/openhire/blob/main/docs/PRIVACY.md)第 3 节）。
 
-**3. 装在自己电脑上：任何支持 MCP 的助手（推荐，搜索的内容不出你的电脑）**
+**3. 装在自己电脑上：任何支持 MCP 的助手（推荐，搜索的内容不经过我们）**
 
 ```json
 { "mcpServers": { "openhire": { "command": "uvx", "args": ["openhire@latest", "serve"] } } }
@@ -102,7 +102,7 @@
 
 ## 三不原则
 
-1. **不存简历。** 简历留在你的电脑上。过网的只有一个匿名指纹和岗位号；协议里没有简历字段，多传一个 `resume` 参数会被拒绝，测试钉死。匹配、改简历、面试三个命令（`job-fit`、`job-tailor`、`job-interview`）会让你自己的助手读简历。云端的助手按它自己的隐私设置处理读到的内容，命令在第一次读之前会先告诉你。OpenHire 仍然什么都收不到。
+1. **不存简历。** 简历不经过我们。过网的只有一个匿名指纹和岗位号；协议里没有简历字段，多传一个 `resume` 参数会被拒绝，测试钉死。匹配、改简历、面试三个命令（`job-fit`、`job-tailor`、`job-interview`）会让你自己的助手读简历。云端的助手按它自己的隐私设置处理读到的内容，命令在第一次读之前会先告诉你。OpenHire 仍然什么都收不到。
 2. **不刷假单。** 它只把你送到雇主自己的投递页，从不向任何招聘系统提交申请。
 3. **不追踪。** 不埋点，不统计谁看了什么。服务器只记一条匿名授权（指纹加岗位号），没有你是谁；索引本身跑在你自己的机器上。
 
@@ -175,7 +175,7 @@
 ## 常见问题
 
 **简历真的不过服务器吗？**
-不过。协议里没有简历字段，`authorize_application` 没有简历或文件参数，匹配在你自己的电脑上做，过网的只有一个匿名指纹。`tests/test_privacy.py` 强制检查，公开的索引快照里没有任何用户数据。
+不过。协议里没有简历字段，`authorize_application` 没有简历或文件参数，匹配由你自己的助手或命令行来做，不经过我们，过网的只有一个匿名指纹。`tests/test_privacy.py` 强制检查，公开的索引快照里没有任何用户数据。
 
 **它能告诉我哪个岗位是假的吗？**
 不能，也没有谁能诚实地做到。它只报告量到的事实：还在架还是已下架，挂了多少天，和这家公司其他岗位比处在什么位置。挂得久的原因从外面看不出来，所以它不替雇主下结论。

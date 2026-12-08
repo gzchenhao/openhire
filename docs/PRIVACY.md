@@ -84,7 +84,7 @@ refuses to install any snapshot whose user-state tables are non-empty.
   address. `check_employer` and `read_board` make their outbound requests from that host
   instead of from your machine, with private address space refused. Render, as the
   platform, sees the connection as it sees any web request. If any of this matters to you,
-  run OpenHire locally: there, nothing of a search leaves your machine.
+  run OpenHire locally: there, nothing of a search reaches us.
 - **One anonymous counter** (2026-11-12): on the connect guide (`/connect` and its copy on
   GitHub Pages), each successful click of a copy button sends one request to the hosted
   endpoint naming which assistant's block was copied (chatgpt, claude-desktop, agent, doubao,

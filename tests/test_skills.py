@@ -139,7 +139,7 @@ def test_track_only_builds_the_dashboard_locally():
 
 
 # --- The CV: who reads it, said before it is read (0.9.1) -------------------------------
-# 「简历不出你的电脑」is a promise about OpenHire. The commands below have the user's own assistant
+# 「简历不经过我们」is a promise about OpenHire, and the only kind it can keep. The commands below have the user's own assistant
 # read cv.md, and a cloud assistant processes what it reads on its provider's servers. The user
 # hears that from the command before the first read, and no file says the CV "never leaves".
 

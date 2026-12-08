@@ -20,7 +20,7 @@ It exists for assistants that can only reach a URL, such as ChatGPT connectors. 
 request carries is what the tools take: search filters, a company name or domain, a board
 URL, an anonymous client-generated fingerprint. No résumé, name, email or phone, ever, by
 protocol. The local install (`uvx openhire serve`) remains the recommended path: there,
-nothing of a search leaves your machine.
+nothing of a search reaches us.
 
 Source, privacy terms and the weekly numbers: https://github.com/gzchenhao/openhire
 

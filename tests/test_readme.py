@@ -40,10 +40,13 @@ def test_first_screen_has_the_commands_and_the_three_ways_in(text):
 
 
 def test_the_main_sentence_is_the_fixed_one():
-    assert "让 AI 助手直接从雇主自己的系统里替你找工作，简历不出你的电脑。" in ZH
+    # The second half was 「简历不出你的电脑」 until 0.9.7. The commands that read a CV have the
+    # user's own assistant read it, so that half was not true to the letter. The sentence now
+    # says what OpenHire itself can keep to in every case (reports/162 §4, reports/167).
+    assert "让 AI 助手直接从雇主自己的系统里替你找工作，简历不经过我们。" in ZH
     assert "岗位还在不在，公司真不真，投之前先查一遍。" in ZH
     assert "已读不回？先看岗位还在不在。" in ZH
-    assert "Let your AI assistant find jobs straight from employers' own systems, with your résumé never leaving your computer." in EN
+    assert "Let your AI assistant find jobs straight from employers' own systems. Your résumé never reaches us." in EN
     assert "Companies screen you with AI. Screen them back." in EN
 
 
@@ -145,6 +148,43 @@ def test_integration_page_names_real_tools_and_the_real_address():
 
 # --- The résumé promise is about OpenHire, and the page says who does read the CV (0.9.1) ---
 
+# Outward text says what OpenHire receives, never what leaves the user's computer: the assistant
+# that reads a CV or carries a search is the user's own, and most of them are cloud models.
+OUTWARD = (
+    "README.md", "README.zh-CN.md", "pyproject.toml", "server.json", "plugin.json",
+    ".claude-plugin/plugin.json", ".claude-plugin/marketplace.json", ".cursor-plugin/plugin.json",
+    "mcpb/manifest.json", "hosted/README.md",
+    "docs/index.html", "docs/connect.html", "docs/checklist.html", "docs/employers.html",
+    "docs/reference.md", "docs/PRIVACY.md", "docs/integrate.md",
+    "src/openhire/hosted.py", "src/openhire/mcp_server.py", "src/openhire/prompts.py",
+    "src/openhire/pages/connect.html", "src/openhire/pages/checklist.html",
+)
+STAYS_ON_THE_COMPUTER = (
+    "简历不出你的电脑", "简历留在你的电脑", "搜索内容不出你的电脑", "搜索的内容不出你的电脑",
+    "搜索也不出电脑", "匹配在你自己的电脑上做", "比对简历只在你电脑上做", "在本机对照",
+    "résumé stays on your", "résumé never leaves your", "résumé never leaving your",
+    "résumés never leave", "no résumé ever leaves", "résumé local",
+    "nothing of a search leaves your", "searches stay on your", "keep searches on your computer",
+    "matching runs on your machine", "matching runs locally", "only on your computer",
+)
+
+
+def test_no_outward_text_promises_that_the_cv_or_a_search_stays_on_the_computer():
+    for name in OUTWARD:
+        text = (ROOT / name).read_text(encoding="utf-8").lower()
+        for claim in STAYS_ON_THE_COMPUTER:
+            assert claim.lower() not in text, (name, claim)
+
+
+def test_the_new_half_sentence_is_on_every_front_page():
+    zh = "让 AI 助手直接从雇主自己的系统里替你找工作，简历不经过我们。"
+    en = "Your résumé never reaches us."
+    for name in ("docs/index.html", "docs/connect.html", "docs/checklist.html", "src/openhire/hosted.py"):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        assert zh in text and en in text, name
+    assert en in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+
+
 def test_readmes_say_who_reads_the_cv():
     en = (ROOT / "README.md").read_text(encoding="utf-8")
     zh = (ROOT / "README.zh-CN.md").read_text(encoding="utf-8")
@@ -172,6 +212,7 @@ def test_the_stated_download_size_is_the_current_one():
         "docs/reference.md": "~60 MB",
         "src/openhire/cli.py": "约 60MB",
         "src/openhire/service.py": "~60 MB",
+        "mcpb/manifest.json": "~60 MB",
     }
     for rel, said in places.items():
         text = (ROOT / rel).read_text(encoding="utf-8")

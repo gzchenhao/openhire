@@ -42,7 +42,7 @@ EXTRA = {
         'html[data-os="win"] .os-mac{display:none}',
         ]),
 }
-PAGE_DATE = "2026-12-06"  # last content change; bump it when a page's text changes
+PAGE_DATE = "2026-12-08"  # last content change; bump it when a page's text changes
 PAGES = {"index": "index.html", "employers": "employers.html", "checklist": "checklist.html", "connect": "connect.html"}
 PACKAGED = ("checklist", "connect")
 
