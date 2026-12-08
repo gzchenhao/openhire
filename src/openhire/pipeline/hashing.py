@@ -8,6 +8,13 @@ import re
 _WS = re.compile(r"\s+")
 _PUNCT = re.compile(r"[^\w\s]")
 
+# What a row's content_hash says when the public snapshot left its text out: a posting taken
+# down more than `snapshot.TEXT_KEPT_DAYS` days before the snapshot was built (0.9.10). It is
+# not a digest, so it equals no hash a reader computes: if the employer's system returns the
+# same id again, ingest sees "changed" and stores the text it was just given. Written only
+# by `snapshot.build_snapshot`, and only into the public snapshot, never into the archive.
+TEXT_NOT_KEPT = "text-not-kept"
+
 
 def normalize_text(s: str | None) -> str:
     """Lowercase, collapse whitespace — the canonical form used for hashing."""

@@ -12,9 +12,20 @@
 # .env and never leaves it. That is the trade: CI keeps the snapshot FRESH, the monthly
 # local `ohp extract-rebuild --backend glm` run keeps it RICH.
 #
-# The refresh starts FROM the published snapshot rather than from an empty DB, so job
+# The refresh starts FROM the archive of the last run rather than from an empty DB, so job
 # history (first_seen_at, relist_count, ghost_score, and the LLM-extracted skills) carries
 # forward instead of being reset every week.
+#
+# TWO FILES COME OUT (0.9.10, reports/171). The archive (openhire-archive.db.gz) holds every
+# row with everything read about it, and is where the next run starts. The snapshot
+# (openhire-index.db.gz) is what clients download: the same rows, without the text of
+# postings taken down more than 30 days before. The snapshot is made from the archive and
+# never the other way round.
+#
+# ONE READ PER EMPLOYER PER RUN. Until 0.9.10 a run asked every board for its whole list
+# three times: to validate the roster, to refresh, and once more in the step that plays a new
+# user. Now the roster step reads only an employer that is new or has moved, and the new-user
+# step downloads and reads no board.
 name: Refresh index snapshot
 
 on:
@@ -22,6 +33,11 @@ on:
     # 06:10 UTC every Monday. Off the hour to avoid the top-of-hour runner queue.
     - cron: "10 6 * * 1"
   workflow_dispatch:
+    inputs:
+      publish_only:
+        description: "Rebuild and publish from the stored archive without reading any employer's board"
+        type: boolean
+        default: false
 
 # Only what the upload needs. No id-token, no packages, no PR scopes.
 permissions:
@@ -42,6 +58,10 @@ jobs:
       OPENHIRE_DATABASE_URL: sqlite+pysqlite:///${{ github.workspace }}/index/openhire.db
       SNAPSHOT_TAG: v0.1.0
       SNAPSHOT_ASSET: openhire-index.db.gz
+      ARCHIVE_ASSET: openhire-archive.db.gz
+      # How old the published data may be when this run ends: a day for a run that read the
+      # boards, the weekly cadence and a day for one that only rebuilt what was stored.
+      FRESH_WITHIN_DAYS: ${{ inputs.publish_only && '8' || '1' }}
       # GitHub's automatic per-run token, not a stored secret: nothing to create, nothing
       # to rotate, and it expires when the job ends.
       GH_TOKEN: ${{ github.token }}
@@ -57,19 +77,43 @@ jobs:
           python -m pip install --upgrade pip
           pip install .
 
-      - name: Start from the published snapshot
+      - name: Start from the archive
+        # The archive, not the snapshot: the snapshot no longer carries the text of postings
+        # closed more than 30 days ago, and a run that started from it would publish that
+        # loss as the new archive. The snapshot is the starting point only for the one run
+        # that creates the archive, when the Release has none yet; the check below stops any
+        # later run that would start from a file with holes.
         run: |
           mkdir -p index
-          gh release download "$SNAPSHOT_TAG" --pattern "$SNAPSHOT_ASSET" \
-            --repo "$GITHUB_REPOSITORY" --output published.db.gz
-          gunzip -c published.db.gz > index/openhire.db
+          names=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$SNAPSHOT_TAG" --jq '.assets[].name')
+          if grep -qx "$ARCHIVE_ASSET" <<<"$names"; then
+            base="$ARCHIVE_ASSET"
+          else
+            echo "::notice::the Release has no archive yet: starting from the published snapshot (the run that creates the archive)"
+            base="$SNAPSHOT_ASSET"
+          fi
+          gh release download "$SNAPSHOT_TAG" --pattern "$base" \
+            --repo "$GITHUB_REPOSITORY" --output base.db.gz
+          gunzip -c base.db.gz > index/openhire.db
           ls -l index/openhire.db
+          python - <<'PY'
+          import sqlite3, sys
+          from openhire.pipeline.snapshot import trimmed_rows
+          n = trimmed_rows(sqlite3.connect("index/openhire.db"))
+          print("postings held without their text in the starting file:", n)
+          if n:
+              print("::error::the starting file is a public snapshot with texts left out; "
+                    "the archive asset is missing or was replaced. Restore it before running.")
+              sys.exit(1)
+          PY
 
       - name: Re-seed company roster
         # Picks up ATS migrations committed since the last run (a moved board would
-        # otherwise 404 forever). Verifies every tenant live before touching the table.
+        # otherwise 404 forever). Reads only an employer that is new to the index or whose
+        # row now names another board; the refresh below reads everyone once.
         # It also retires employers the seed list no longer carries (their boards are not
         # asked again) and closes the postings of a board that no longer exists.
+        if: ${{ !inputs.publish_only }}
         run: ohp seed
 
       - name: Withdraw "closed" marks that rest on a partial list (idempotent)
@@ -85,6 +129,7 @@ jobs:
         # --fail-over 10 makes a broken crawl LOUD. Nothing is deleted on failure; an
         # unreachable board just keeps its existing jobs, which then age out naturally.
         # A board read only in part is stored as far as it was read and delists nothing.
+        if: ${{ !inputs.publish_only }}
         run: ohp ingest --all --fail-over 10
 
       - name: Repair skill-tag noise and empty-JD tags (idempotent)
@@ -110,35 +155,19 @@ jobs:
         # rows whose stored answer is missing or out of date are read again.
         run: ohp text-rules
 
-      - name: Check CN (Beisen) reachability from this runner
-        # GitHub runners are outside China. Whether zhiye.com answers from here decides
-        # if CN jobs can be refreshed in CI at all — so measure it instead of assuming.
-        # Never fails the job: this step is evidence, not a gate.
-        continue-on-error: true
-        run: |
-          for tenant in unitree galaxea pudutech jaka; do
-            code=$(curl -s -o /dev/null -w "%{http_code}" -m 25 \
-              -X POST "https://$tenant.zhiye.com/api/Jobad/GetJobAdPageList" \
-              -H "Content-Type: application/json" \
-              -d '{"PageIndex":0,"PageSize":1}' || echo "000")
-            echo "beisen $tenant -> HTTP $code"
-          done
-          # Li Auto's first-party mirror (vendor "lixiang") is the first CN source that is
-          # not an ATS. Whether api-web.lixiang.com answers a GitHub runner decides if the
-          # weekly refresh can carry it; record the answer rather than assume it.
-          code=$(curl -s -o /dev/null -w "%{http_code}" -m 25 \
-            "https://api-web.lixiang.com/osd-hr-recruitment-website/v1/recruit/social/job-page?page=1&page_size=1" \
-            || echo "000")
-          echo "lixiang social -> HTTP $code"
-
-      - name: Build the snapshot
+      - name: Build the archive and the snapshot
         # Re-runs the zero-user-state red-line check; it fails the build on any violation.
-        run: ohp snapshot-build --out "dist/$SNAPSHOT_ASSET"
+        run: ohp snapshot-build --out "dist/$SNAPSHOT_ASSET" --archive-out "dist/$ARCHIVE_ASSET"
 
-      - name: Publish it to the Release
+      - name: Publish both to the Release
         # --clobber overwrites in place so the filename — and therefore the bootstrap URL
         # baked into every published version of the client — never changes.
+        # The archive goes first: if the second upload fails, the next run still starts from
+        # everything this run learned, and clients keep last week's snapshot. The other way
+        # round, clients would hold a week the next run knows nothing about.
         run: |
+          gh release upload "$SNAPSHOT_TAG" "dist/$ARCHIVE_ASSET" \
+            --clobber --repo "$GITHUB_REPOSITORY"
           gh release upload "$SNAPSHOT_TAG" "dist/$SNAPSHOT_ASSET" \
             --clobber --repo "$GITHUB_REPOSITORY"
 
@@ -178,13 +207,25 @@ jobs:
                 f"age_days={age} user_state_rows={leaked}")
           assert leaked == 0, "user state leaked into the published snapshot"
           assert companies > 0 and jobs > 0, "published snapshot is empty"
-          assert age <= 1, f"published snapshot is {age} days old"
+          limit = int(os.environ["FRESH_WITHIN_DAYS"])
+          assert age <= limit, f"published snapshot is {age} days old"
           PY
+
+      - name: The published snapshot is the published archive minus old closed text
+        # Both files as a stranger gets them: the same rows in the same order, the archive
+        # with every text, the snapshot without the text of postings closed more than 30
+        # days before and identical everywhere else.
+        run: |
+          python scripts/published_pair_check.py \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$SNAPSHOT_TAG/$SNAPSHOT_ASSET" \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$SNAPSHOT_TAG/$ARCHIVE_ASSET"
 
       - name: Bootstrap as a brand-new user
         # End-to-end proof that the thing a stranger runs works and reports fresh data.
-        # `ohp bootstrap` prints the snapshot age before it refreshes; that line is the
-        # acceptance criterion, so the run fails unless it says 0 or 1 days.
+        # `ohp bootstrap` downloads the snapshot and prints its age; that line is the
+        # acceptance criterion, so the run fails unless it says 0 or 1 days (up to 8 for a
+        # run that only rebuilt what was stored). It reads no employer's board: until 0.9.10
+        # this step went on to read every one of them a third time in the same run.
         env:
           OPENHIRE_DATABASE_URL: sqlite+pysqlite:///${{ github.workspace }}/verify/tmp.db
           OPENHIRE_HOME: ${{ github.workspace }}/verify-home
@@ -195,9 +236,12 @@ jobs:
           ohp bootstrap --yes 2>&1 | tee bootstrap.log
           # Match against the log with newlines removed, so a re-wrap can never turn a
           # passing run into a failing one.
-          tr -d '\n' < bootstrap.log | grep -qE "龄 [01] 天前" \
+          tr -d '\n' < bootstrap.log | grep -qE "龄 [0-$FRESH_WITHIN_DAYS] 天前" \
             || { echo "::error::bootstrap did not report a fresh snapshot"; exit 1; }
-          echo "new-user bootstrap reported a snapshot 0-1 days old"
+          echo "new-user bootstrap reported a snapshot 0-$FRESH_WITHIN_DAYS days old"
+          if grep -q "增量刷新" bootstrap.log; then
+            echo "::error::the new-user step read the employers' boards again"; exit 1
+          fi
 
       # The hosted endpoint runs on 512 MB. Until 0.9.3 every search loaded the whole live
       # index, and the index outgrew the host without anything measuring it (reports/163).

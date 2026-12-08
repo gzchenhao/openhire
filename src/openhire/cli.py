@@ -70,14 +70,23 @@ def _banner() -> None:
 
 # --- seed ---------------------------------------------------------------------
 @app.command(rich_help_panel=INDEX_PANEL)
-def seed() -> None:
-    """Validate the seed roster against live public ATS APIs and register companies."""
+def seed(
+    revalidate: bool = typer.Option(False, "--revalidate", help="Read every board on the roster again, not only the new and the moved ones."),
+) -> None:
+    """Bring the companies table in line with the seed roster.
+
+    An employer new to this index, or one whose row now points at another board, is read once
+    before it is registered (HTTP 200 and a jobs array). An employer already here on the same
+    board is not read: the crawl that follows reads it, and one read a week is what a board
+    is owed. `--revalidate` reads them all, as every run did until 0.9.10.
+    """
     from .pipeline import seed_companies
 
     init_db()
     _banner()
-    console.cmd("ohp seed")
-    console.out("验证种子公司 tenant（要求 HTTP 200 + jobs 数组）…")
+    console.cmd("ohp seed" + (" --revalidate" if revalidate else ""))
+    console.out("验证新加入或换了招聘板的种子公司（要求 HTTP 200 + jobs 数组）；名单里原有的不重复读取…"
+                if not revalidate else "验证全部种子公司 tenant（要求 HTTP 200 + jobs 数组）…")
 
     done = {"n": 0}
 
@@ -91,7 +100,7 @@ def seed() -> None:
             f"[out]jobs={result.count}[/]"
         )
 
-    stats = seed_companies(on_result=on_result)
+    stats = seed_companies(on_result=on_result, revalidate=revalidate)
 
     # A title-matched correction goes quiet the moment the employer renames the role, and it
     # goes quiet silently. Surface it here, where CI runs weekly, rather than letting an
@@ -112,6 +121,7 @@ def seed() -> None:
     console.ok(
         f"已验证 {stats.verified} 家公司 · 共 {stats.total_jobs} 条在架 · "
         f"新增 {stats.inserted} · 拒绝 {stats.rejected}"
+        + (f" · 原有且招聘板没变、未重复读取 {stats.not_read} 家" if stats.not_read else "")
     )
     gone = stats.retirement or {}
     if gone.get("retired"):
@@ -1472,11 +1482,13 @@ def bootstrap(
     force: bool = typer.Option(False, "--force", help="Overwrite an existing local index (your watches and application records are carried over)."),
     yes: bool = typer.Option(False, "--yes", "-y", help="Skip the confirmation prompt."),
     snapshot_url: str = typer.Option(None, "--snapshot-url", help="Override the snapshot URL."),
+    refresh: bool = typer.Option(False, "--refresh", help="After the download, read every employer's board again from this machine (20+ minutes)."),
 ) -> None:
     """First-run setup: get a job index so search/watch/apply work.
 
-    Default: download the public snapshot, then refresh it live. `--fresh` skips the
-    snapshot and crawls the public ATS from scratch. No account, no signup, no PII.
+    Default: download the public snapshot, which is rebuilt every week from the employers'
+    own systems. `--refresh` then reads every board again from this machine; `--fresh` skips
+    the snapshot and crawls the public ATS from scratch. No account, no signup, no PII.
     """
     from . import config
     from .db import Company, session_scope
@@ -1485,7 +1497,8 @@ def bootstrap(
     from .pipeline.snapshot import SnapshotError, install_snapshot
 
     _banner()
-    console.cmd("ohp bootstrap" + (" --fresh" if fresh else "") + (" --deepseek" if deepseek else ""))
+    console.cmd("ohp bootstrap" + (" --fresh" if fresh else "") + (" --refresh" if refresh else "")
+                + (" --deepseek" if deepseek else ""))
     init_db()
 
     db_path = _sqlite_db_path()
@@ -1513,8 +1526,11 @@ def bootstrap(
         console.out("  · 无账号 · 无登录 · 简历/任何 PII 不参与")
     else:
         console.out("将执行（快照模式）：")
-        console.out("  · 下载一份公开职位数据快照（约 60MB · 仅 jobs/companies · 无任何用户数据）")
-        console.out("  · 随后就地增量抓取一次，把 verified_at / 下线状态刷新到最新")
+        console.out("  · 下载一份公开职位数据快照（约 50MB · 仅 jobs/companies · 无任何用户数据）")
+        if refresh:
+            console.out("  · 随后从这台电脑把每家雇主的招聘系统重读一遍（20 分钟以上），把在架与下线状态刷新到此刻")
+        else:
+            console.out("  · 快照每周由雇主自己的招聘系统重建一次；不再从这台电脑把每家重读一遍")
         console.out("  · 无账号 · 无登录 · 简历/任何 PII 不参与")
     if not console.confirm("开始", assume_yes=yes):
         console.out("已取消。")
@@ -1568,6 +1584,14 @@ def bootstrap(
     if res.source and res.source != url:
         console.out(f"GitHub 没下载成功，用的是国内镜像：{res.source}")
     console.ok(f"快照就绪 · 公司 {res.companies} · 职位 {res.jobs} · 数据截至 {res.data_as_of}（龄 {age}）")
+    if not refresh:
+        # Until 0.9.10 every bootstrap went on to read every employer's board from the user's
+        # machine: 20 minutes and more, for data the weekly rebuild had read days earlier, and
+        # one more full read of each board per new user. One employer can be brought up to
+        # the minute when it matters (`ohp refresh`, or the refresh_index tool).
+        console.note("要把某一家刷新到此刻：`ohp refresh <公司>`（约一分钟）；全部重读一遍：`ohp bootstrap --force --refresh` 或 `ohp ingest --all`。")
+        console.note("接着可 `ohp serve` 接入 Claude Desktop，或 `ohp search …` 直接用。")
+        return
     console.out("② 增量刷新（现抓一次，更新 verified_at / 下线）…每家一行，20 分钟以上属正常")
     stats = run_ingest(respect_interval=False, on_progress=_crawl_progress)
     console.ok(f"刷新完成 · 新增 {stats.jobs_new} · 更新 {stats.jobs_updated} · 下线 {stats.jobs_delisted} · 公司 {stats.companies_crawled}")
@@ -1577,14 +1601,22 @@ def bootstrap(
 # --- snapshot-build (maintainer) ----------------------------------------------
 @app.command(name="snapshot-build", rich_help_panel=INDEX_PANEL)
 def snapshot_build(
-    out: str = typer.Option("dist/openhire-index.db.gz", "--out", help="Output .db.gz path."),
+    out: str = typer.Option("dist/openhire-index.db.gz", "--out", help="Output .db.gz path of the public snapshot."),
+    archive_out: str = typer.Option(None, "--archive-out", help="Output .db.gz path of the full-history archive (default: openhire-archive.db.gz beside --out)."),
 ) -> None:
-    """(Maintainer) Build the public jobs/companies-only snapshot for a GitHub Release.
+    """(Maintainer) Build the two files a GitHub Release carries: the public snapshot and the archive.
 
-    Refuses to build if any user-state (watches/applications) would leak in — a privacy
-    red line enforced in the build itself.
+    The archive holds every public row with everything read about it; the weekly refresh
+    starts from it. The snapshot is what clients download: the same rows, without the text of
+    postings taken down more than 30 days before. Upload both, the archive first.
+
+    Refuses to build if any user-state (watches/applications) would leak in, a privacy red
+    line enforced in the build itself, and refuses a database that was itself installed from
+    the public snapshot (it has no full history to archive).
     """
-    from .pipeline.snapshot import SnapshotError, build_snapshot
+    from pathlib import Path
+
+    from .pipeline.snapshot import TEXT_KEPT_DAYS, SnapshotError, build_snapshot
 
     _banner()
     console.cmd("ohp snapshot-build")
@@ -1592,15 +1624,16 @@ def snapshot_build(
     if src is None:
         console.error("ERR_SNAPSHOT_NEEDS_SQLITE", "snapshot-build 需要源库为 SQLite。")
         raise typer.Exit(1)
+    archive = archive_out or str(Path(out).with_name("openhire-archive.db.gz"))
     try:
-        r = build_snapshot(src, out)
+        r = build_snapshot(src, out, archive)
     except SnapshotError as e:
         console.error("ERR_SNAPSHOT_REDLINE", str(e))
         raise typer.Exit(1)
-    mb = r.gz_bytes / 1_000_000
-    console.ok(f"快照已构建 · {r.path} · {mb:.1f} MB")
+    console.ok(f"归档已构建 · {r.archive_path} · {r.archive_gz_bytes / 1_000_000:.1f} MB（全部岗位的全部内容，每周流程从它起步）")
+    console.ok(f"快照已构建 · {r.path} · {r.gz_bytes / 1_000_000:.1f} MB（下架超过 {TEXT_KEPT_DAYS} 天的 {r.text_dropped} 条只留一行，不留全文）")
     console.out(f"公司 {r.companies} · 职位 {r.jobs} · 数据截至 {r.data_as_of}")
-    console.note("零用户态校验通过（watches/applications=0）。上传为 GitHub Release 资产即可。")
+    console.note("零用户态校验通过（watches/applications=0）。两个文件都要上传为 GitHub Release 资产，先传归档，再传快照。")
 
 
 # --- extract-role-family ------------------------------------------------------

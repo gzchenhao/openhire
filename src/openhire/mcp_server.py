@@ -563,6 +563,12 @@ def get_job(job_id: str, max_chars: int = 8000, offset: int = 0) -> dict:
     (run refresh_index before applying). Quote the text; do not add duties, requirements or
     visa terms it does not state. Nothing about the user is sent or stored.
 
+    The public index keeps a closed posting's text for 30 days after the employer took it
+    down. After that the row still comes back (title, dates, pay, skills, closing day) with
+    `text_not_kept` and an empty description: tell the user the text is no longer in the
+    index and where the archive is (`text_not_kept.archive_url`); do not say the posting
+    stated no requirements.
+
     Args:
         job_id: e.g. "lixiang:12345", from another tool's result.
         max_chars: 1 to 20000 characters of description per call (default 8000).
@@ -1346,9 +1352,9 @@ _BOOTSTRAP_ERROR: str | None = None
 # downloading, and a minute later it would be there (a first-run tester, reports/098).
 _BOOTSTRAP_STARTED_AT: float | None = None
 PREPARING_HINT = (
-    "The job index is still downloading on this first start (about 60 MB; usually one to two "
+    "The job index is still downloading on this first start (about 50 MB; usually one to two "
     "minutes, longer on a slow link). This is not an empty market and not an error: ask again "
-    "in a minute. 正在准备岗位数据（第一次启动要下载约 60 MB 的公开索引，通常一两分钟）。这不是"
+    "in a minute. 正在准备岗位数据（第一次启动要下载约 50 MB 的公开索引，通常一两分钟）。这不是"
     "「没有岗位」，也不是故障，过一分钟再试一次。"
 )
 

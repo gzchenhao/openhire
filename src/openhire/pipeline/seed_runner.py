@@ -23,6 +23,7 @@ from .crawler import CompanyRef, fetch_all
 class SeedStats:
     verified: int = 0
     rejected: int = 0
+    not_read: int = 0   # already here on the same board: left to the crawl (0.9.10)
     total_jobs: int = 0
     inserted: int = 0
     rejected_tenants: list[str] = None  # type: ignore
@@ -37,23 +38,47 @@ class SeedStats:
             self.retirement = {}
 
 
-def seed_companies(on_result=None) -> SeedStats:
-    """Validate every seed candidate and upsert the ones that pass."""
+def seed_companies(on_result=None, revalidate: bool = False) -> SeedStats:
+    """Bring the companies table in line with the seed roster.
+
+    A candidate new to this index, or one whose row points at another board than the roster
+    now names, is read once and registered only if the board answers. A candidate already
+    here on the same board is not read (0.9.10): until then every run read all of them, the
+    crawl that followed read all of them again, and a board was asked for its whole list
+    twice a week to learn what the second read alone would have shown. A board that has
+    stopped answering shows up in the crawl's failures, where its rows are left as they are.
+    `revalidate` reads every candidate, as before."""
     candidates = all_candidates()
+    by_slug = {c.slug: c for c in candidates}
+    with session_scope() as session:
+        boards = {cid: (vendor, tenant) for cid, vendor, tenant in session.execute(
+            select(Company.id, Company.ats_vendor, Company.ats_tenant))}
+    to_read = [c for c in candidates if revalidate or boards.get(c.slug) != (c.vendor, c.tenant)]
     # Reuse the crawler's concurrency + politeness by treating candidates as refs.
     # `id` is OUR slug and `ats_tenant` is the board to fetch — identical for most
     # companies, deliberately different for one that migrated ATS (see Candidate.slug).
     refs = [
         CompanyRef(id=c.slug, ats_vendor=c.vendor, ats_tenant=c.tenant, name=c.name)
-        for c in candidates
+        for c in to_read
     ]
-    by_slug = {c.slug: c for c in candidates}
 
-    results = asyncio.run(fetch_all(refs, on_result=on_result, probe=True))
+    results = asyncio.run(fetch_all(refs, on_result=on_result, probe=True)) if refs else {}
 
     stats = SeedStats()
     now = dt.datetime.now(dt.timezone.utc)
     with session_scope() as session:
+        for cand in candidates:
+            if cand.slug in results:
+                continue
+            # Here already, on the board the roster names: nothing to ask the board. The
+            # name and the careers page come from the roster, so a correction to either
+            # still lands.
+            company = session.get(Company, cand.slug)
+            if company is None:      # removed between the two sessions; the next run reads it
+                continue
+            stats.not_read += 1
+            company.name = cand.name
+            company.careers_url = get_client(cand.vendor).careers_url(base_tenant(cand.tenant))
         for slug, result in results.items():
             cand = by_slug[slug]
             if not (result.ok and result.count > 0):

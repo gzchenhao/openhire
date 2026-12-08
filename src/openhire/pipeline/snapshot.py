@@ -7,7 +7,21 @@ GitHub Release asset, so it can never carry a single row of user state. `build_s
 enforces this at build time and RAISES (fails the build) on any violation.
 
 The snapshot is intentionally NOT shipped inside the wheel (keeps the package tiny and the
-data fresh) — `ohp bootstrap` downloads it, then an incremental ingest refreshes it live.
+data fresh) — `ohp bootstrap` and the server's first start download it.
+
+Two files come out of one build (0.9.10, reports/171):
+
+  * the ARCHIVE (`openhire-archive.db.gz`): every public row with everything read about it.
+    The weekly refresh starts from this file, so nothing the index has learned is lost.
+  * the public SNAPSHOT (`openhire-index.db.gz`, the file every client downloads): the same
+    rows, in the same order, except that a posting taken down more than TEXT_KEPT_DAYS days
+    before the build carries no description. Its row stays (title, dates, pay, skills,
+    closing day), because repost detection, hiring trends and "is the posting I applied to
+    still up" all read it; only the text goes, and `content_hash` says so (TEXT_NOT_KEPT).
+
+Closed postings' text was 42% of the file in December 2026 and grew by about 10 MB a month
+without end; a search never reads it. The snapshot is a product of the archive and never the
+other way round: a database installed from the snapshot cannot be built into either file.
 """
 
 from __future__ import annotations
@@ -23,6 +37,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import url2pathname
+
+from .hashing import TEXT_NOT_KEPT
 
 
 def _local_path(url: str) -> Path:
@@ -50,6 +66,9 @@ _USER_STATE_TABLES = ("watches", "applications")
 # Employers a user added to their own index (companies.user_added = 1, 0.8.13) and their
 # postings are the user's too: never published in a snapshot, carried over on every refresh.
 _USER_ADDED_COLUMN = "user_added"
+# How long the public snapshot keeps the text of a posting after the employer took it down,
+# counted back from the newest verification in the index being built (not from the clock).
+TEXT_KEPT_DAYS = 30
 
 
 class SnapshotError(RuntimeError):
@@ -63,6 +82,9 @@ class SnapshotBuildResult:
     jobs: int
     gz_bytes: int
     data_as_of: str | None  # max(verified_at) ISO — the snapshot's freshness anchor
+    text_dropped: int = 0             # closed postings whose text the snapshot leaves out
+    archive_path: Path | None = None  # the full-history file, when one was asked for
+    archive_gz_bytes: int | None = None
 
 
 @dataclass
@@ -108,75 +130,143 @@ def _user_added_rows(conn: sqlite3.Connection, schema: str = "main") -> int:
     return conn.execute(f"SELECT count(*) FROM {schema}.companies WHERE {_USER_ADDED_COLUMN} = 1").fetchone()[0]
 
 
-def build_snapshot(source_db_path: str, dest_gz_path: str) -> SnapshotBuildResult:
-    """Build a companies+jobs-only gzipped snapshot from a source DB. Raises on any
-    user-state leak. `source_db_path` is a plain filesystem path to the SQLite file."""
+def trimmed_rows(conn: sqlite3.Connection, schema: str = "main") -> int:
+    """How many postings in this database are held without their text (TEXT_NOT_KEPT): more
+    than zero means it was installed from the public snapshot, not from the archive."""
+    return conn.execute(
+        f"SELECT count(*) FROM {schema}.jobs WHERE content_hash = ?", (TEXT_NOT_KEPT,)
+    ).fetchone()[0]
+
+
+def _copy_public_tables(src_path: Path, tmp_db: Path, text_kept_days: int | None) -> tuple[dict[str, int], str | None]:
+    """Copy companies + jobs from the source into a fresh SQLite file and run the red-line
+    checks on the result. With `text_kept_days`, a posting taken down more than that many
+    days before the source's newest verification is copied without its description, and its
+    content_hash says so. Returns (rows per table, max(verified_at))."""
+    dest = sqlite3.connect(tmp_db)
+    try:
+        dest.execute("ATTACH DATABASE ? AS src", (str(src_path),))
+        copied = {}
+        # Recreate ONLY the public tables, using the SOURCE's exact DDL (so nullability
+        # / migrated columns match and no user-state table is ever even created here).
+        for table in _PUBLIC_TABLES:
+            ddl = dest.execute(
+                "SELECT sql FROM src.sqlite_master WHERE type='table' AND name=?",
+                (table,),
+            ).fetchone()
+            if not ddl or not ddl[0]:
+                raise SnapshotError(f"source is missing table {table!r}")
+            dest.execute(ddl[0])
+            cols = [r[1] for r in dest.execute(f"PRAGMA table_info({table})").fetchall()]
+            collist = ", ".join(cols)
+            # A user's own employers (and their postings) are user state in all but
+            # name: they say where that person is looking. They never leave the machine.
+            where = ""
+            if _USER_ADDED_COLUMN in cols:
+                if table == "companies":
+                    where = f" WHERE {_USER_ADDED_COLUMN} IS NOT 1"
+            elif table == "jobs" and _has_column(dest, "companies", _USER_ADDED_COLUMN, "src"):
+                where = f" WHERE company_id NOT IN (SELECT id FROM src.companies WHERE {_USER_ADDED_COLUMN} = 1)"
+            selected, params = collist, []
+            if table == "jobs" and text_kept_days is not None:
+                # Counted back from the newest verification among the rows being published,
+                # like "live" is (service.verified_cutoff): a build does not depend on the
+                # day it runs. A closing day SQLite cannot read keeps its text.
+                newest = dest.execute(f"SELECT max(verified_at) FROM src.jobs{where}").fetchone()[0]
+                gone = ("(delisted_at IS NOT NULL AND description_raw IS NOT NULL AND description_raw <> ''"
+                        " AND julianday(delisted_at) < julianday(?) - ?)")
+                swap = {
+                    "description_raw": f"CASE WHEN {gone} THEN NULL ELSE description_raw END",
+                    "content_hash": f"CASE WHEN {gone} THEN ? ELSE content_hash END",
+                }
+                parts = []
+                for c in cols:
+                    parts.append(swap.get(c, c))
+                    if c == "description_raw":
+                        params += [newest, text_kept_days]
+                    elif c == "content_hash":
+                        params += [newest, text_kept_days, TEXT_NOT_KEPT]
+                selected = ", ".join(parts)
+            # ORDER BY rowid: the snapshot holds the rows in the order the source does,
+            # whatever index the source has grown (0.9.8 builds two on `jobs`). Equal
+            # scores fall in that order in every client's results.
+            dest.execute(
+                f"INSERT INTO {table} ({collist}) SELECT {selected} FROM src.{table}{where} ORDER BY rowid",
+                params,
+            )
+            copied[table] = dest.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+        dest.commit()
+
+        # RED LINE: user-state tables must not even exist in the snapshot (and if a
+        # future change creates them, they must be empty).
+        for t in _USER_STATE_TABLES:
+            if _table_exists(dest, t):
+                n = dest.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
+                if n != 0:
+                    raise SnapshotError(
+                        f"snapshot build REFUSED: {t} has {n} rows — a snapshot must "
+                        "contain ZERO user-state rows (privacy red line)."
+                    )
+        if copied.get("jobs", 0) == 0:
+            raise SnapshotError("snapshot build REFUSED: 0 jobs (empty index).")
+        copied["text_dropped"] = trimmed_rows(dest) if text_kept_days is not None else 0
+        return copied, _max_verified_at(dest)
+    finally:
+        dest.close()
+
+
+def _gzip_to(db: Path, dest_gz: Path) -> int:
+    dest_gz.parent.mkdir(parents=True, exist_ok=True)
+    with open(db, "rb") as f_in, gzip.open(dest_gz, "wb", compresslevel=9) as f_out:
+        shutil.copyfileobj(f_in, f_out)
+    return dest_gz.stat().st_size
+
+
+def build_snapshot(source_db_path: str, dest_gz_path: str, archive_gz_path: str | None = None,
+                   text_kept_days: int | None = TEXT_KEPT_DAYS) -> SnapshotBuildResult:
+    """Build the public snapshot (companies + jobs only, gzipped) from a source DB, and with
+    `archive_gz_path` the full-history archive beside it. Raises on any user-state leak.
+    `source_db_path` is a plain filesystem path to the SQLite file.
+
+    The snapshot leaves out the description of a posting taken down more than
+    `text_kept_days` days before the source's newest verification (None keeps every text);
+    the archive leaves out nothing. A source that itself holds postings without their text
+    came from a public snapshot and is refused: built into an archive it would pass off a
+    file with holes as the full history, and the weekly refresh would start from it."""
     src_path = Path(source_db_path)
     if not src_path.exists():
         raise SnapshotError(f"source DB not found: {src_path}")
+    probe = sqlite3.connect(src_path)
+    try:
+        holes = trimmed_rows(probe) if _table_exists(probe, "jobs") else 0
+    finally:
+        probe.close()
+    if holes:
+        raise SnapshotError(
+            f"snapshot build REFUSED: {holes} postings in this database are held without their "
+            "text, so it was installed from the public snapshot. Build from the archive "
+            "(openhire-archive.db.gz on the same Release), which holds every text."
+        )
 
     tmp_db = _tempfile(".db")
     try:
-        dest = sqlite3.connect(tmp_db)
-        try:
-            dest.execute("ATTACH DATABASE ? AS src", (str(src_path),))
-            copied = {}
-            # Recreate ONLY the public tables, using the SOURCE's exact DDL (so nullability
-            # / migrated columns match and no user-state table is ever even created here).
-            for table in _PUBLIC_TABLES:
-                ddl = dest.execute(
-                    "SELECT sql FROM src.sqlite_master WHERE type='table' AND name=?",
-                    (table,),
-                ).fetchone()
-                if not ddl or not ddl[0]:
-                    raise SnapshotError(f"source is missing table {table!r}")
-                dest.execute(ddl[0])
-                cols = [r[1] for r in dest.execute(f"PRAGMA table_info({table})").fetchall()]
-                collist = ", ".join(cols)
-                # A user's own employers (and their postings) are user state in all but
-                # name: they say where that person is looking. They never leave the machine.
-                where = ""
-                if _USER_ADDED_COLUMN in cols:
-                    if table == "companies":
-                        where = f" WHERE {_USER_ADDED_COLUMN} IS NOT 1"
-                elif table == "jobs" and _has_column(dest, "companies", _USER_ADDED_COLUMN, "src"):
-                    where = f" WHERE company_id NOT IN (SELECT id FROM src.companies WHERE {_USER_ADDED_COLUMN} = 1)"
-                # ORDER BY rowid: the snapshot holds the rows in the order the source does,
-                # whatever index the source has grown (0.9.8 builds two on `jobs`). Equal
-                # scores fall in that order in every client's results.
-                dest.execute(
-                    f"INSERT INTO {table} ({collist}) SELECT {collist} FROM src.{table}{where} ORDER BY rowid"
-                )
-                copied[table] = dest.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
-            dest.commit()
-
-            # RED LINE: user-state tables must not even exist in the snapshot (and if a
-            # future change creates them, they must be empty).
-            for t in _USER_STATE_TABLES:
-                if _table_exists(dest, t):
-                    n = dest.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
-                    if n != 0:
-                        raise SnapshotError(
-                            f"snapshot build REFUSED: {t} has {n} rows — a snapshot must "
-                            "contain ZERO user-state rows (privacy red line)."
-                        )
-            if copied.get("jobs", 0) == 0:
-                raise SnapshotError("snapshot build REFUSED: 0 jobs (empty index).")
-            data_as_of = _max_verified_at(dest)
-        finally:
-            dest.close()
-
+        archive_path, archive_bytes = None, None
+        if archive_gz_path is not None:
+            _copy_public_tables(src_path, tmp_db, None)
+            archive_path = Path(archive_gz_path)
+            archive_bytes = _gzip_to(tmp_db, archive_path)
+            tmp_db.unlink(missing_ok=True)
+        copied, data_as_of = _copy_public_tables(src_path, tmp_db, text_kept_days)
         dest_gz = Path(dest_gz_path)
-        dest_gz.parent.mkdir(parents=True, exist_ok=True)
-        with open(tmp_db, "rb") as f_in, gzip.open(dest_gz, "wb", compresslevel=9) as f_out:
-            shutil.copyfileobj(f_in, f_out)
-
         return SnapshotBuildResult(
             path=dest_gz,
             companies=copied.get("companies", 0),
             jobs=copied.get("jobs", 0),
-            gz_bytes=dest_gz.stat().st_size,
+            gz_bytes=_gzip_to(tmp_db, dest_gz),
             data_as_of=data_as_of,
+            text_dropped=copied.get("text_dropped", 0),
+            archive_path=archive_path,
+            archive_gz_bytes=archive_bytes,
         )
     finally:
         tmp_db.unlink(missing_ok=True)

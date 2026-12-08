@@ -41,7 +41,7 @@ irm https://astral.sh/uv/install.ps1 | iex          # Windows PowerShell
 { "mcpServers": { "openhire": { "command": "uvx", "args": ["openhire@latest", "serve"] } } }
 ```
 
-First start downloads a ~60 MB index in the background; searches fill in within a few minutes.
+First start downloads a ~50 MB index in the background; searches fill in within a few minutes.
 
 > **Stuck? Run `ohp doctor`.** It checks the three things that all look identical from the
 > chat window — `uv` missing, no index yet, server configured but not enabled — and reads
@@ -130,7 +130,7 @@ ohp serve --transport streamable-http --port 8000      # 本机 http://127.0.0.1
 （Cherry Studio、Chatbox、Cline、腾讯 WorkBuddy、TRAE 都行），再把上面那段 `uvx` 配置填进该客户端的
 MCP 设置即可；Cherry Studio 里是「设置 → MCP 服务器 → 添加 → 类型 STDIO，命令 `uvx`，参数 `openhire@latest serve`」。
 
-> First start downloads the ~60 MB public snapshot (jobs/companies only) — give it a moment.
+> First start downloads the ~50 MB public snapshot (jobs/companies only) — give it a moment.
 > To refresh later run `ohp bootstrap --force` or `ohp ingest`. On Windows Claude Desktop from
 > the Microsoft Store, the config is under `…\Packages\<Claude package>\LocalCache\Roaming\Claude\`.
 >
@@ -369,20 +369,30 @@ Every listing is valid `schema.org/JobPosting`, plus:
 
 ## First-run data — the snapshot vs. fresh
 
-`ohp bootstrap` (default) downloads a small **public** index snapshot (a GitHub Release
-asset — `companies` + `jobs` only, **zero** user data) and then runs one incremental crawl to
-refresh `verified_at` / delisting. `--fresh` skips the snapshot and crawls the public ATS from
-scratch with the free offline heuristic extractor. Either way: no account, no PII.
+`ohp bootstrap` (default) downloads the **public** index snapshot (a GitHub Release
+asset — `companies` + `jobs` only, **zero** user data), which a scheduled workflow rebuilds
+from the employers' own systems every week. `--refresh` then reads every employer's board
+again from your machine (20+ minutes); `--fresh` skips the snapshot and crawls the public ATS
+from scratch with the free offline heuristic extractor. Either way: no account, no PII.
 
-Two things that surprise people:
+Three things worth knowing:
 
-- **The incremental crawl is slow and quiet.** On a cold index it can run for 20+ minutes
-  with no output. It is working, not hung. If you only want the data, `ohp serve` skips it
-  entirely — the server downloads the snapshot on first start and is answering in seconds.
+- **The download is the whole first run.** Until 0.9.10 `ohp bootstrap` went on to read every
+  board from your machine: 20+ minutes for data the weekly rebuild had read days earlier. To
+  bring one employer up to the minute, use `ohp refresh <company>` (or the `refresh_index`
+  tool); `ohp bootstrap --force --refresh` or `ohp ingest --all` reads them all.
 - **The snapshot URL is pinned to the `v0.1.0` tag on purpose.** It looks stale; it is not.
   That asset is overwritten in place every Monday by a scheduled workflow, so the URL is a
   stable address for always-current data. Pinning it to the newest tag would break every
   client the moment a release is cut.
+- **A closed posting keeps its row, and its text for 30 days.** The snapshot holds every
+  posting the index has seen, closed ones included: repost detection, hiring trends and "is
+  the posting I applied to still up" all read them. The description stays for 30 days after
+  the employer took the posting down; after that `get_job` returns the row with
+  `text_not_kept` in place of the text. The full history, every text included, is the archive
+  beside it, `openhire-archive.db.gz` on the same Release
+  (`ohp bootstrap --force --snapshot-url https://github.com/gzchenhao/openhire/releases/download/v0.1.0/openhire-archive.db.gz`
+  installs it as your index).
 
 ## FAQ
 

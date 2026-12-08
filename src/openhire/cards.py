@@ -181,6 +181,7 @@ def check_posting(session: Session, job_id: str, now: dt.datetime | None = None)
         "seniority": row.get("seniority"), "seniority_basis": row.get("seniority_basis"),
         **({"seniority_quote": row["seniority_quote"]} if row.get("seniority_quote") else {}),
         "requirements": row.get("requirements"),
+        **({"text_not_kept": row["text_not_kept"]} if row.get("text_not_kept") else {}),
         "remote_policy": row.get("remote_policy"),
         "check_before_apply": row.get("check_before_apply") or [],
         **({"employer_correction": row["employer_correction"]} if row.get("employer_correction") else {}),
@@ -288,7 +289,11 @@ def _lines(check: dict, lang: str) -> list[tuple[str, list[str]]]:
     req = check.get("requirements") or {}
     s5 = []
     deg, yrs, track = req.get("min_degree"), req.get("min_years"), req.get("hire_track")
-    if zh:
+    if check.get("text_not_kept"):
+        # A closed posting whose text the public index no longer carries: "not stated" would
+        # be a claim about a text nobody here has read.
+        s5.append(check["text_not_kept"][lang])
+    elif zh:
         s5.append("最低学历：" + (_DEGREE_ZH.get(deg, deg) if deg else "启事没写"))
         s5.append("最少年限：" + (f"{yrs} 年" if yrs is not None else "启事没写"))
         if track:

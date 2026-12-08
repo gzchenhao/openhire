@@ -31,6 +31,7 @@ from .errors import OpenHireError
 from .ats import apply_url_is_trusted
 from .pipeline import text_rules
 from .pipeline.ghost_score import ghost_reason
+from .pipeline.hashing import TEXT_NOT_KEPT
 from .seed.claims import employer_correction
 from .seed import not_indexed
 from .pipeline.extract import (
@@ -808,6 +809,44 @@ def _sector_of(company_id: str | None) -> str | None:
     return sector_of(company_id)
 
 
+def text_not_kept(job: Job) -> dict | None:
+    """Said of a posting whose text the public snapshot left out (0.9.10): the snapshot keeps
+    a closed posting's description for 30 days after the employer took it down, and the row
+    after that. None for every other posting, a live one always.
+
+    Without it the row would read as a posting that stated nothing: the degree, the years and
+    the visa line are read from the text when the row is built, and an absent text gives the
+    same nulls as a silent one. The marker is the row's own (`content_hash`), written by the
+    snapshot build, so a posting whose employer gave no description is not mistaken for this."""
+    if job.content_hash != TEXT_NOT_KEPT:
+        return None
+    from . import config
+    from .pipeline.snapshot import TEXT_KEPT_DAYS
+    closed = _aware(job.delisted_at).date().isoformat() if job.delisted_at is not None else None
+    return {
+        "kept_days": TEXT_KEPT_DAYS,
+        "closed_on": closed,
+        "archive_url": config.ARCHIVE_URL,
+        "zh": (f"这条岗位已于 {closed} 下架。公开索引只把已下架岗位的全文留 {TEXT_KEPT_DAYS} 天，所以这里没有它的正文；"
+               "标题、日期、薪资和当时从正文读出的技能标签都还在。学历、年限、签证这几项要从正文读，"
+               f"现在是空的，原因是正文不在，不是启事没写。当时的全文在归档文件里：{config.ARCHIVE_URL}"),
+        "en": (f"This posting was taken down on {closed}. The public index keeps the full text of a closed "
+               f"posting for {TEXT_KEPT_DAYS} days, so its text is not in this index; the title, the dates, the pay "
+               "and the skills read from the text at the time are. Degree, years and visa are read from the "
+               "text, and they are empty here because the text is absent, not because the posting was "
+               f"silent. The text as it was is in the archive file: {config.ARCHIVE_URL}"),
+    }
+
+
+# One line in place of the usual list: nothing about a posting's text can be confirmed from
+# an index that does not hold the text.
+_NOT_KEPT_CHECK = {
+    "code": "posting_text_not_kept",
+    "zh": "这条已下架，公开索引里没有它的正文，要求核对不了；当时的全文在归档文件里。",
+    "en": "Closed, and its text is not in the public index, so what it asked for cannot be checked here; the text as it was is in the archive file.",
+}
+
+
 def job_posting(job: Job, company: Company | None, requested_skills: list[str], now: dt.datetime) -> dict:
     """schema.org/JobPosting + the five OpenHire fields (protocol contract)."""
     mq = match_quality(requested_skills, job.skills, job.title)
@@ -819,6 +858,12 @@ def job_posting(job: Job, company: Company | None, requested_skills: list[str], 
     # by one on every row, "days_open 848" beside "open 847d".
     posted = _aware(job.posted_at or job.first_seen_at)
     age_days = (now.date() - posted.date()).days if posted else None
+    if posted and job.delisted_at is not None:
+        # A closed posting stopped being open the day the employer's system stopped returning
+        # it. Counted to today, one posted in May and taken down in July read "open 202 days"
+        # in December, beside "closed" (0.9.10). Only get_job and check_posting show closed
+        # rows; a search never does.
+        age_days = max(0, (_aware(job.delisted_at).date() - posted.date()).days)
     _remote = effective_remote(job.remote_policy, job.location, job.description_raw)
     _rs, _regions = classify_remote(_remote, job.location, job.description_raw)
     _sal_lo, _sal_hi, _sal_note = usable_salary(
@@ -828,6 +873,7 @@ def job_posting(job: Job, company: Company | None, requested_skills: list[str], 
     _req = requirements_from_text(job.title, job.description_raw)
     _sen = seniority_basis(job.title, job.description_raw)
     _touched = _touch_is_reported(job, company)
+    _not_kept = text_not_kept(job)
     return {
         "@type": "JobPosting",
         "job_id": job.id,
@@ -957,6 +1003,9 @@ def job_posting(job: Job, company: Company | None, requested_skills: list[str], 
         # intern track (pipeline.extract.requirements_from_text). Read from the text with free
         # rules at read time; null means the posting did not say, not "none required".
         "requirements": _req,
+        # Only on a closed posting whose text the public snapshot no longer carries: the
+        # nulls in `requirements` then mean "the text is not here", and this says so.
+        **({"text_not_kept": _not_kept} if _not_kept else {}),
         "date_source": _date_source(job, company),
         "dates_in_words": dates_in_words(
             posted.date() if posted else None, age_days, _date_source(job, company),
@@ -964,8 +1013,11 @@ def job_posting(job: Job, company: Company | None, requested_skills: list[str], 
             updated_day=_aware(job.updated_at).date() if _touched else None,
             delisted_day=_aware(job.delisted_at).date() if job.delisted_at else None,
         ),
-        "check_before_apply": check_before_apply(
-            date_source=_date_source(job, company), days_open=age_days,
+        # On a closed posting the days it was open are history: "confirm it is still being
+        # filled" under "closed" is advice about a posting nobody can apply to.
+        "check_before_apply": [dict(_NOT_KEPT_CHECK)] if _not_kept else check_before_apply(
+            date_source=_date_source(job, company),
+            days_open=None if job.delisted_at is not None else age_days,
             salary_stated=bool(_sal_lo or _sal_hi), remote_scope=_rs, apply_ok=_apply_ok,
             correction=_corr,
             visa=_visa_item(_req, job.description_raw),
@@ -1685,7 +1737,10 @@ def get_job(session: Session, job_id: str, now: dt.datetime | None = None,
     and `description_next_offset` (null at the end) page through a long one. `status` says
     whether the posting is live, closed (`delisted_at`), or not confirmed by the employer's
     system in 30 days; a closed one is still returned so the user can read what they applied
-    to, never as an opening. Read-only: no fetch, no write, nothing about the user."""
+    to, never as an opening. The public index keeps a closed posting's text for 30 days: after
+    that the row comes back with `text_not_kept` and an empty description, which is not the
+    same as a posting the employer wrote nothing for. Read-only: no fetch, no write, nothing
+    about the user."""
     _assert_anonymous(job_id)
     now = _now(now)
     if not isinstance(max_chars, int) or not 1 <= max_chars <= GET_JOB_MAX_CHARS:
@@ -1730,6 +1785,8 @@ def get_job(session: Session, job_id: str, now: dt.datetime | None = None,
             "The employer's own text as the index last read it (verified_at). Quote it; do not "
             "add duties or requirements it does not state."
             if text else
+            (row["text_not_kept"]["en"] + " Say so; do not write a description, and do not say the posting stated nothing.")
+            if row.get("text_not_kept") else
             "The employer's system gave no description for this posting; say so, do not write one."),
     }
     return out
@@ -1854,10 +1911,10 @@ def diagnose_empty_search(
             "hint": (
                 "There is no job index on this machine yet, so this is not a miss: there was "
                 "nothing to search. Run `ohp bootstrap` to download the public snapshot "
-                "(~60 MB, no account), or start the MCP server with `ohp serve`, which fetches "
+                "(~50 MB, no account), or start the MCP server with `ohp serve`, which fetches "
                 "it by itself on first run. "
                 "本机还没有职位索引，所以这不是「没找到」，是「没得找」。跑 `ohp bootstrap` "
-                "下载公开快照（约 60 MB，无需注册），或直接 `ohp serve`，服务器会自己拉。"
+                "下载公开快照（约 50 MB，无需注册），或直接 `ohp serve`，服务器会自己拉。"
             ),
             "filters_applied": _applied(),
         }

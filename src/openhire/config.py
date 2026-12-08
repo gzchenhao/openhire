@@ -40,9 +40,14 @@ USER_AGENT = os.environ.get(
 )
 
 # Bootstrap snapshot (public jobs/companies only) — a GitHub Release asset, NOT in the
-# wheel. `ohp bootstrap` downloads this then refreshes it live. Override for testing.
+# wheel. `ohp bootstrap` and the server's first start download this. Override for testing.
 DEFAULT_SNAPSHOT_URL = "https://github.com/gzchenhao/openhire/releases/download/v0.1.0/openhire-index.db.gz"
 SNAPSHOT_URL = os.environ.get("OPENHIRE_SNAPSHOT_URL", DEFAULT_SNAPSHOT_URL)
+# The full history beside it (0.9.10): the same rows, and the text of every posting however
+# long ago it closed. The snapshot above keeps a closed posting's text for 30 days. Nothing
+# downloads this on its own; it is where the weekly refresh starts, and what a reader is
+# pointed to when they ask for a text the snapshot no longer carries.
+ARCHIVE_URL = "https://github.com/gzchenhao/openhire/releases/download/v0.1.0/openhire-archive.db.gz"
 # The same file on CNB (Tencent's code hosting, reachable from mainland China where GitHub
 # often is not), copied from GitHub every 6 hours by the repository's .cnb.yml. Tried only
 # when the default GitHub source fails, and held to the same checks; a URL the user set in
