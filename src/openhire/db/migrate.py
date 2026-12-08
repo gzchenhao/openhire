@@ -46,6 +46,68 @@ _COMPANY_COLUMNS = {
 }
 
 
+# 0.9.8: the two indexes every read goes through. The `jobs` table had none but its primary
+# key, and the description is the fourth column of each row, so SQLite had to walk every row's
+# text to reach the columns behind it: measured on the 2026-12-08 public index (379 MB, 55,006
+# rows), one search read the file three times over (766 MB), a company lookup nine times, one
+# posting card fourteen times. The hosted instance has 512 MB and a tenth of a core, and
+# answered a plain search in 12 to 14 seconds (reports/165).
+#
+#   ix_jobs_live_scan   the live postings only (not delisted), with every column a scan
+#                       filters or scores on. A search reads this index (11 MB) and never the
+#                       table; `max(verified_at)` of the live set is its last entry.
+#   ix_jobs_company     every posting, by employer: the counts and medians of one employer
+#                       (get_company_info, check_posting, the weekly read) are a range of it.
+#
+# Built on the machine that opens the index, never shipped: the public snapshot copies tables
+# only (pipeline.snapshot), so its size does not change and a client older than these indexes
+# plans its queries exactly as before. Building both takes well under a second on a laptop.
+# SQLite only: a b-tree entry of this width is over Postgres's limit.
+_LIVE_SCAN_COLUMNS = (
+    "verified_at", "company_id", "id", "title", "location", "remote_policy", "role_family",
+    "posted_at", "first_seen_at", "salary_min", "salary_max", "salary_currency", "salary_period",
+    "skills", "text_rules_v", "text_rules", "delisted_at",
+)
+_COMPANY_COLUMNS_INDEXED = (
+    "company_id", "delisted_at", "verified_at", "posted_at", "first_seen_at", "updated_at",
+    "relist_count", "ghost_score", "title", "location", "id",
+)
+SCAN_INDEXES = {
+    "ix_jobs_live_scan": (
+        f"CREATE INDEX ix_jobs_live_scan ON jobs ({', '.join(_LIVE_SCAN_COLUMNS)}) "
+        "WHERE delisted_at IS NULL"
+    ),
+    "ix_jobs_company": f"CREATE INDEX ix_jobs_company ON jobs ({', '.join(_COMPANY_COLUMNS_INDEXED)})",
+}
+
+
+def ensure_indexes(engine=None) -> list[str]:
+    """Build the scan indexes this build expects where they are missing or were built by another
+    build with other columns. Returns the names (re)built. Never raises on a database it cannot
+    write right now (another process holds it, or the file is read-only): an index is speed,
+    not correctness, and the next open tries again."""
+    from sqlalchemy.exc import DBAPIError
+
+    engine = engine or get_engine()
+    if engine.dialect.name != "sqlite":
+        return []
+    built: list[str] = []
+    try:
+        with engine.begin() as conn:
+            have = dict(conn.execute(text(
+                "SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'jobs'")).all())
+            for name, ddl in SCAN_INDEXES.items():
+                if " ".join((have.get(name) or "").split()) == ddl:
+                    continue
+                if name in have:
+                    conn.execute(text(f"DROP INDEX {name}"))
+                conn.execute(text(ddl))
+                built.append(name)
+    except DBAPIError:
+        return []
+    return built
+
+
 def ensure_schema() -> list[str]:
     """Create tables if absent, then add any missing columns. Returns columns added."""
     init_db()

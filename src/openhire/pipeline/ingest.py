@@ -16,7 +16,7 @@ import asyncio
 import datetime as dt
 from dataclasses import dataclass, field
 
-from sqlalchemy import select
+from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
 from .. import config
@@ -82,6 +82,11 @@ def _job_pk(company_id: str, ats_job_id: str) -> str:
     return f"{company_id}:{ats_job_id}"
 
 
+def _table_order(session: Session) -> tuple:
+    """ORDER BY terms for "as the table holds the rows" (SQLite's rowid); none elsewhere."""
+    return (literal_column("jobs.rowid"),) if session.get_bind().dialect.name == "sqlite" else ()
+
+
 # --- Freshness tiers ----------------------------------------------------------
 def is_company_hot(session: Session, company_id: str, now: dt.datetime) -> bool:
     """Hot = something changed in the last FRESHNESS_HOT_WINDOW_DAYS days."""
@@ -143,10 +148,14 @@ def ingest_company(
         extractor = HeuristicExtractor()
 
     # Load existing jobs for this company once.
+    # In the order the table holds them: relist detection walks this dict and, between two
+    # closed postings of one title taken down at the same moment, keeps the first it meets.
+    # Found through the employer index (db/migrate.py) the rows would come back in another
+    # order, so the order is asked for.
     existing: dict[str, Job] = {
         j.id: j
         for j in session.execute(
-            select(Job).where(Job.company_id == company.id)
+            select(Job).where(Job.company_id == company.id).order_by(*_table_order(session))
         ).scalars()
     }
     seen_ids: set[str] = set()

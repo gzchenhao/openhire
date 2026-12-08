@@ -114,3 +114,30 @@ def test_the_turn_is_a_thread_lock_not_an_event_loop_one():
 
 def test_a_tool_is_not_wrapped_twice():
     assert mcp_server._move_tools_off_the_loop() == []
+
+
+def test_the_hosted_pages_that_read_the_index_do_it_off_the_loop(monkeypatch):
+    """0.9.8: /healthz and the landing page count the postings. They did it on the event loop,
+    where a count over a table with no index read the whole file while nothing else answered."""
+    from starlette.testclient import TestClient
+
+    from openhire import hosted
+
+    monkeypatch.setenv("OPENHIRE_HOSTED", "1")
+    seen: list[bool] = []
+    real = hosted.index_stats
+
+    def watched():
+        try:
+            asyncio.get_running_loop()
+            seen.append(True)        # on the loop: the server is answering nothing else
+        except RuntimeError:
+            seen.append(False)
+        return real()
+
+    monkeypatch.setattr(hosted, "index_stats", watched)
+    with TestClient(hosted.build_app(mcp)) as client:
+        assert client.get("/healthz").status_code in (200, 503)
+        assert client.get("/").status_code == 200
+    assert seen == [False, False]
+

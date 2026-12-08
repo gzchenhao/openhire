@@ -63,11 +63,17 @@ def init_db() -> None:
     built by whatever version was current when it was last refreshed. Creating the tables
     but not migrating them is what let v0.6.0 crash on first search against the 09-07
     snapshot. Both halves are idempotent and cost two PRAGMA reads on an up-to-date file.
+
+    Then the scan indexes (migrate.ensure_indexes), for the same reason: the snapshot carries
+    tables only, so the index every search reads is built here, on the first open of each
+    installed snapshot, and found already there on every open after it.
     """
     Base.metadata.create_all(get_engine())
-    from .migrate import add_missing_columns  # local: migrate imports this module
+    from .migrate import add_missing_columns, ensure_indexes  # local: migrate imports this module
 
     add_missing_columns()
+    # After the columns: the indexes name some of them (text_rules, role_family).
+    ensure_indexes()
 
 
 def dispose_engine() -> None:

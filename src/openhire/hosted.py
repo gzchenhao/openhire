@@ -364,13 +364,19 @@ def build_app(mcp, per_ip: int | None = None, total: int | None = None):
     global _ROUTES_REGISTERED, _APP
     if _APP is not None:
         return _APP
+    import anyio
     from starlette.requests import Request
     from starlette.responses import HTMLResponse, JSONResponse
 
     if not _ROUTES_REGISTERED:
+        # The two routes that read the index do it on a worker thread, like every tool
+        # (mcp_server._off_the_loop): until 0.9.8 each request for /healthz or for the landing
+        # page counted the postings on the event loop, and with no index on the table that
+        # count read the whole file (379 MB on 2026-12-08) while the server answered nothing
+        # else, the host's own health check included.
         @mcp.custom_route("/healthz", methods=["GET"], include_in_schema=False)
         async def _healthz(_: Request):
-            code, body = health()
+            code, body = await anyio.to_thread.run_sync(health)
             return JSONResponse(body, status_code=code)
 
         @mcp.custom_route("/livez", methods=["GET"], include_in_schema=False)
@@ -382,7 +388,7 @@ def build_app(mcp, per_ip: int | None = None, total: int | None = None):
 
         @mcp.custom_route("/", methods=["GET"], include_in_schema=False)
         async def _landing(_: Request):
-            return HTMLResponse(landing_html())
+            return HTMLResponse(await anyio.to_thread.run_sync(landing_html))
 
         # The job-search checklist, served here too because github.io is often unreachable
         # from mainland China (the maintainer, 2026-10-21). Same file as docs/checklist.html.

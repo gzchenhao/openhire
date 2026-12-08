@@ -133,15 +133,20 @@ def test_the_page_comes_back_whole(db):
         assert job.description_raw.startswith(f"row {job.id.split(':')[1]}.")
 
 
-def test_a_row_a_scan_left_without_its_text_is_whole_when_a_page_returns_it(db):
+def test_a_scan_hands_back_rows_of_the_index_and_a_page_loads_the_postings(db):
+    """0.9.8: what a scan yields is a row of the columns it filtered on, never a posting, so
+    nothing of a posting is in memory until a page asks for it by id."""
     held = []
-    for job, _ in service._scan_matches(db, None, None, None, None, NOW, title=["senior"]):
+    for row, _ in service._scan_matches(db, None, None, None, None, NOW, title=["senior"]):
         if len(held) < 3:
-            held.append(job)
-    assert all("description_raw" in sa_inspect(j).unloaded for j in held)
+            held.append(row)
+    assert all(not isinstance(r, Job) for r in held) and _alive(db) == 0
+    assert all({"seq", "id", "company_id", "title", "location", "posted_at"} <= set(r._fields) for r in held)
+    assert all("description_raw" not in r._fields and "text" not in r._fields for r in held)
     page = {j.id: j for j, _ in _rank(db, ROWS, title=["senior"])}
-    for j in held:
-        assert page[j.id] is j and "description_raw" not in sa_inspect(j).unloaded
+    for r in held:
+        assert "description_raw" not in sa_inspect(page[r.id]).unloaded
+        assert page[r.id].description_raw.startswith(f"row {r.id.split(':')[1]}.")
 
 
 def test_pages_add_up_to_one_order_and_the_total_is_the_whole_match(db):

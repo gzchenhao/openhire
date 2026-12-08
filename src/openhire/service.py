@@ -16,13 +16,14 @@ from __future__ import annotations
 
 import datetime as dt
 import difflib
+import functools
 import hashlib
 import re
 import secrets
 from typing import Any, Callable, Iterator
 
-from sqlalchemy import delete, case, func, null, or_, select
-from sqlalchemy.orm import Session, defer
+from sqlalchemy import delete, case, func, literal_column, null, or_, select
+from sqlalchemy.orm import Session
 
 from .db import Application, Company, Job, Watch
 from .errors import OpenHireError
@@ -1028,6 +1029,38 @@ def resolve_company(session: Session, query: str) -> list[Company]:
 SCAN_BATCH = 400
 
 
+def _storage_order(session: Session):
+    """A row's place in the order the table holds the postings in (SQLite's rowid: the order
+    they were first written). A scan used to come back in that order, and a stable sort let
+    equal scores fall in it. The scan now reads an index, which is ordered otherwise, so
+    whoever ranks its rows breaks ties on this and the order of a result is what it was."""
+    return literal_column("jobs.rowid") if session.get_bind().dialect.name == "sqlite" else Job.id
+
+
+def _scan_filter_on(session: Session, column):
+    """`column` for a filter of the live scan, written so that SQLite does not answer the scan
+    from another index on that column (the unary plus of sqlite.org/optoverview.html). One
+    employer's postings are a short range of ix_jobs_company, but that index holds a part of
+    what a scan reads: every row found through it would then be fetched from the table, text
+    and all, and a sector names fifty employers at once."""
+    if session.get_bind().dialect.name == "sqlite":
+        return literal_column(f"+jobs.{column.key}", type_=column.type)
+    return column
+
+
+# A scan asks the same two questions of the same strings thousands of times: 28,592 live
+# postings carry 10,854 different tags between them, and far fewer titles than rows. Both
+# answers depend on the string alone, so each is worked out once per process.
+@functools.lru_cache(maxsize=65536)
+def _folded_tag(tag: str | None) -> str:
+    return normalize_skill(tag)
+
+
+@functools.lru_cache(maxsize=65536)
+def _level_in_title(title: str | None) -> str:
+    return seniority_from_title(title)
+
+
 def _stale_text_column():
     """The description of a row whose stored text rules are not today's, NULL for every other
     row: a scan that needs only the rules reads the text of the rows it still has to read."""
@@ -1049,10 +1082,10 @@ def _rules_from(session: Session, job_id: str, title: str | None, version: str |
     return text_rules.FromText(title, text)
 
 
-def _scan_matches(session: Session, *args, **filters) -> Iterator[tuple[Job, float]]:
-    """(posting, score) for each live posting that passes the hard filter. See `_scan`."""
-    for job, score, _ in _scan(session, *args, **filters):
-        yield job, score
+def _scan_matches(session: Session, *args, **filters) -> Iterator[tuple[Any, float]]:
+    """(scan row, score) for each live posting that passes the hard filter. See `_scan`."""
+    for row, score, _ in _scan(session, *args, **filters):
+        yield row, score
 
 
 def _scan(
@@ -1076,17 +1109,24 @@ def _scan(
     posted_within_days: int | None = None,
     title_exclude: str | list[str] | None = None,
     want_rules: bool = False,
-) -> Iterator[tuple[Job, float, Any]]:
+) -> Iterator[tuple[Any, float, Any]]:
     """Server-side HARD FILTER (skills ∩/∀, remote, salary, freshness window) and the score of
-    each live posting that passes, in the order the index holds them.
+    each live posting that passes, in no promised order.
+
+    What comes back is a scan row, not a posting: `seq` (its place in the table, see
+    `_storage_order`: rank on it to break ties), id, company_id, title, location,
+    remote_policy, role_family, posted_at, first_seen_at, verified_at. Those, the skill tags
+    and the stored text rules are all the scan asks the database for, and all of them are in
+    one index of the live postings (db/migrate.py, ix_jobs_live_scan): a scan reads that index
+    and not the table, whose every row carries the description in front of the columns a
+    search needs. Whoever needs more of a posting loads it by id, a page at a time.
 
     A stream: rows are read SCAN_BATCH at a time and a caller that keeps none of them holds
-    one batch at most. The description stays on disk. The filters that decide on the text
-    (seniority, entry_level) read the answers stored beside the row (pipeline.text_rules) and
-    the text itself only for a row whose stored answer is not today's; remote_scope reads the
-    text of the remote rows it is about. A caller that keeps a yielded row must not count on
-    its description being loaded. The third item is the row's text rules when `want_rules`
-    asks for them, else whatever the filters happened to read (possibly None)."""
+    one batch at most. The filters that decide on the text (seniority, entry_level) read the
+    answers stored beside the row (pipeline.text_rules) and the text itself only for a row
+    whose stored answer is not today's; remote_scope reads the text of the remote rows it is
+    about. The third item is the row's text rules when `want_rules` asks for them, else
+    whatever the filters happened to read (possibly None)."""
     terms = title_terms(title)
     # Title words to keep OUT ("not 专家", "no manager titles"): a user asked for exactly this
     # and the assistant had to filter by hand on every pull (persona test, 2026-11-03).
@@ -1101,23 +1141,34 @@ def _scan(
     # Live = not delisted AND returned by the employer's system within 30 days (reports/101).
     reads_rules = keep_levels is not None or entry_level or want_rules
     whole_text = bool(remote_scope)
-    cols = [Job, _stale_text_column()] if reads_rules and not whole_text else [Job]
+    # The tags are decoded for every row they are asked of, so they are asked of none when
+    # the search names no skill (match_quality is then 1.0 whatever a row carries).
+    requested = list(skills or []) or list(required_skills or [])
+    reads_skills = bool(skills or required_skills)
+    cols = [_storage_order(session).label("seq"), Job.id, Job.company_id, Job.title, Job.location,
+            Job.remote_policy, Job.role_family, Job.posted_at, Job.first_seen_at, Job.verified_at]
+    if reads_skills:
+        cols.append(Job.skills)
+    if reads_rules:
+        cols += [Job.text_rules_v, Job.text_rules]
+    if whole_text:
+        cols.append(Job.description_raw.label("text"))
+    elif reads_rules:
+        # The rules come from the row, or from the text of a row that still has to be read.
+        cols.append(_stale_text_column().label("text"))
     stmt = select(*cols).where(live_clause(verified_cutoff(session)))
-    if not whole_text:
-        # Leave the description on disk: the rules come from the row, or from the stale-text
-        # column for a row that still has to be read.
-        stmt = stmt.options(defer(Job.description_raw))
     if remote_scope:
         # Only a remote posting has a scope (classify_remote), so only those are read.
         stmt = stmt.where(Job.remote_policy == "remote")
 
+    employer = _scan_filter_on(session, Job.company_id)
     if company_ids is not None:
         # An empty list means the caller named a company that does not exist. Filtering on
         # an empty IN would be a silent no-op, which is the one answer we must not give.
-        stmt = stmt.where(Job.company_id.in_(company_ids))
+        stmt = stmt.where(employer.in_(company_ids))
     if sector:
         from .seed.sectors import company_ids_in
-        stmt = stmt.where(Job.company_id.in_(company_ids_in(sector)))
+        stmt = stmt.where(employer.in_(company_ids_in(sector)))
     if remote is True:
         stmt = stmt.where(Job.remote_policy == "remote")
     if location:
@@ -1161,16 +1212,16 @@ def _scan(
     required_sets = [expand_skill(x) for x in (required_skills or []) if x]
     rf = (role_family or "").lower() or None
 
-    for row in session.execute(stmt.execution_options(yield_per=SCAN_BATCH)):
-        job = row[0]
+    for job in session.execute(stmt.execution_options(yield_per=SCAN_BATCH)):
         rules = None   # the row's text rules, read at most once and only when a filter asks
-        job_skills = {normalize_skill(x) for x in (job.skills or [])}
-        if req_sets and not any(aliases & job_skills for aliases in req_sets):
-            continue  # ANY-overlap (skills 交集)
-        if required_sets and not all(aliases & job_skills for aliases in required_sets):
-            continue  # AND — every required skill must be present
+        if req_sets or required_sets:
+            job_skills = {_folded_tag(x) for x in (job.skills or [])}
+            if req_sets and not any(aliases & job_skills for aliases in req_sets):
+                continue  # ANY-overlap (skills 交集)
+            if required_sets and not all(aliases & job_skills for aliases in required_sets):
+                continue  # AND — every required skill must be present
         if remote_scope:
-            scope, _ = classify_remote(job.remote_policy, job.location, job.description_raw)
+            scope, _ = classify_remote(job.remote_policy, job.location, job.text)
             if scope != remote_scope:
                 continue
         # A row whose role_family is still null has not been classified yet; the newest
@@ -1181,16 +1232,17 @@ def _scan(
         # unclassified (2026-10-19), role_family="hr" otherwise returned mostly engineers.
         # HR is decided by the title alone, so an unclassified row joins an hr search only
         # when its title names an HR job; for any other family an unsure row stays in.
-        jrf = effective_role_family(getattr(job, "role_family", None), job.title) or ""
-        if rf and not jrf:
-            jrf = classify_role_family_heuristic(job.title or "") or ("unclassified" if rf == "hr" else "")
-        if rf and jrf and jrf != rf:
-            continue
+        if rf:
+            jrf = effective_role_family(job.role_family, job.title) or ""
+            if not jrf:
+                jrf = classify_role_family_heuristic(job.title or "") or ("unclassified" if rf == "hr" else "")
+            if jrf and jrf != rf:
+                continue
         if terms and not title_matches(job.title, terms):
             continue
         if ex_terms and title_excluded(job.title, ex_terms):
             continue
-        text = job.description_raw if whole_text else (row[1] if reads_rules else None)
+        text = job.text if whole_text or reads_rules else None
         if keep_levels is not None:
             rules = _rules_from(session, job.id, job.title, job.text_rules_v, job.text_rules, text)
             level = rules["level"]
@@ -1203,7 +1255,7 @@ def _scan(
                     continue
         if entry_level:
             # The same verdict as is_entry_level, from the stored answers.
-            title_level = seniority_from_title(job.title)
+            title_level = _level_in_title(job.title)
             if title_level in _NOT_ENTRY_TITLE_LEVELS:
                 continue
             if rules is None:
@@ -1212,7 +1264,7 @@ def _scan(
                 continue
         if want_rules and rules is None:
             rules = _rules_from(session, job.id, job.title, job.text_rules_v, job.text_rules, text)
-        mq = match_quality(list(skills or []) or list(required_skills or []), job.skills, job.title)
+        mq = match_quality(requested, job.skills, job.title) if reads_skills else 1.0
         fr = freshness(_freshness_anchor(job), now)
         yield job, rank_score(mq, fr), rules
 
@@ -1248,8 +1300,8 @@ def _filter_and_rank(
     for are then loaded whole. `total_out`, when given, receives {"matched": n}: how many
     postings pass the filter, whatever the page. Ask for a page, not for everything: a caller
     that only needs a number uses `_count_matches`."""
-    scored: list[tuple[str, float]] = [
-        (job.id, score) for job, score in _scan_matches(
+    scored: list[tuple[str, float, Any]] = [
+        (row.id, score, row.seq) for row, score in _scan_matches(
             session, skills, remote, min_salary, since, now,
             required_skills=required_skills, currency=currency,
             require_stated_salary=require_stated_salary, remote_scope=remote_scope,
@@ -1257,20 +1309,21 @@ def _filter_and_rank(
             seniority=seniority, sector=sector, entry_level=entry_level,
             posted_within_days=posted_within_days, title_exclude=title_exclude)
     ]
-    # A stable sort over the order the index holds the rows in: ties fall as they always did.
+    # By score, and equal scores in the order the table holds the rows in: ties fall as they
+    # always did, when the scan read the table and a stable sort kept its order.
+    scored.sort(key=lambda t: t[2])
     scored.sort(key=lambda t: t[1], reverse=True)
     if total_out is not None:
         total_out["matched"] = len(scored)
     page = scored[offset:offset + limit]
     by_id: dict[str, Job] = {}
-    ids = [jid for jid, _ in page]
+    ids = [jid for jid, _, _ in page]
     for i in range(0, len(ids), SCAN_BATCH):
         chunk = ids[i:i + SCAN_BATCH]
-        # A plain load: it fills in a description an earlier scan left out on a row still in
-        # the session, and never overwrites a change the session has not written yet.
+        # A plain load: it never overwrites a change the session has not written yet.
         for job in session.execute(select(Job).where(Job.id.in_(chunk))).scalars():
             by_id[job.id] = job
-    return [(by_id[jid], score) for jid, score in page if jid in by_id]
+    return [(by_id[jid], score) for jid, score, _ in page if jid in by_id]
 
 
 def _count_matches(session: Session, *args, also: Callable[[dict], bool] | None = None, **filters) -> tuple[int, int]:
@@ -1397,10 +1450,17 @@ def skill_diagnostics(
     """Which requested tags exist nowhere in the live index, and what they might have
     meant. Alias-aware: 感知 is not unknown when the index tags perception. Used on empty
     results AND on non-empty ones: a search that half-matched used to return rows and stay
-    silent about the words it dropped. One pass over the live tag vocabulary."""
+    silent about the words it dropped. One pass over the live tag vocabulary, and none when
+    the search names no skill (every search used to pay for it: 28,592 tag lists decoded to
+    answer a question nobody had asked)."""
+    wanted = [t for t in {*(skills or []), *(required_skills or [])} if t]
+    if not wanted:
+        return [], {}
     vocab: set[str] = set()
+    # DISTINCT: 9,084 different tag lists on 28,592 live postings (2026-12-08), and only a
+    # list that differs can add a tag.
     for row in session.execute(
-        select(Job.skills).where(Job.delisted_at.is_(None))
+        select(Job.skills).where(Job.delisted_at.is_(None)).distinct()
     ).scalars():
         for sk in (row or []):
             if sk:
@@ -1409,7 +1469,6 @@ def skill_diagnostics(
     # index simply spells it with the other separator.
     lowered = {normalize_skill(v): v for v in vocab}
 
-    wanted = [t for t in {*(skills or []), *(required_skills or [])} if t]
     unknown, suggestions = [], {}
     for tag in wanted:
         low = normalize_skill(tag)

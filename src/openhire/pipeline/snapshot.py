@@ -141,8 +141,11 @@ def build_snapshot(source_db_path: str, dest_gz_path: str) -> SnapshotBuildResul
                         where = f" WHERE {_USER_ADDED_COLUMN} IS NOT 1"
                 elif table == "jobs" and _has_column(dest, "companies", _USER_ADDED_COLUMN, "src"):
                     where = f" WHERE company_id NOT IN (SELECT id FROM src.companies WHERE {_USER_ADDED_COLUMN} = 1)"
+                # ORDER BY rowid: the snapshot holds the rows in the order the source does,
+                # whatever index the source has grown (0.9.8 builds two on `jobs`). Equal
+                # scores fall in that order in every client's results.
                 dest.execute(
-                    f"INSERT INTO {table} ({collist}) SELECT {collist} FROM src.{table}{where}"
+                    f"INSERT INTO {table} ({collist}) SELECT {collist} FROM src.{table}{where} ORDER BY rowid"
                 )
                 copied[table] = dest.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
             dest.commit()

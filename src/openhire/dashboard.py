@@ -97,21 +97,25 @@ def build(session: Session, fingerprint: str, now: dt.datetime | None = None) ->
             if j.posted_at is not None and service._aware(j.posted_at) >= week_ago:
                 recent.append((score, service._aware(j.posted_at), {
                     "job_id": j.id, "title": j.title, "company_id": j.company_id, "location": j.location,
-                    "posted": service._aware(j.posted_at).date().isoformat(), "apply_channel": j.apply_channel}))
+                    "posted": service._aware(j.posted_at).date().isoformat()}, j.seq))
         since = service._aware(w.last_notified_at)
         entry["matching_now"] = matching
         entry["new_since_last_check"] = (
             service._count_matches(*args, since, now, **filters)[0] if since is not None else None)
-        # Newest first; postings of the same moment in the order a search ranks them.
+        # Newest first; postings of the same moment in the order a search ranks them (by
+        # score, and equal scores in the order the table holds them).
+        recent.sort(key=lambda t: t[3])
         recent.sort(key=lambda t: t[0], reverse=True)
         recent.sort(key=lambda t: t[1], reverse=True)
         entry["published_last_7d"] = len(recent)
         rows = []
-        for _, _, row in recent[:RECENT_SHOWN]:
+        for _, _, row, _ in recent[:RECENT_SHOWN]:
             c = session.get(Company, row["company_id"])
+            # The link is not among the columns a scan reads: fetched for the few rows shown.
+            link = session.scalar(select(Job.apply_channel).where(Job.id == row["job_id"]))
             rows.append({"job_id": row["job_id"], "title": row["title"], "company": c.name if c else row["company_id"],
                          "location": row["location"], "posted": row["posted"],
-                         "apply_channel": row["apply_channel"]})
+                         "apply_channel": link})
         entry["recent"] = rows
         watches.append(entry)
     return {"fingerprint": fingerprint, "generated_on": now.date().isoformat(),

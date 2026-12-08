@@ -121,7 +121,11 @@ def check_posting(session: Session, job_id: str, now: dt.datetime | None = None)
     siblings = []
     if group:
         for jid, title, loc in session.execute(
-            select(Job.id, Job.title, Job.location).where(Job.company_id == job.company_id, service.live_clause(cutoff))
+            select(Job.id, Job.title, Job.location)
+            .where(Job.company_id == job.company_id, service.live_clause(cutoff))
+            # The first ten in the order the table holds them, as before these rows were
+            # found through an index (which hands them back in its own order).
+            .order_by(service._storage_order(session))
         ):
             if jid != job.id and service.role_group(job.company_id, title) == group:
                 siblings.append({"job_id": jid, "location": loc})
