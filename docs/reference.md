@@ -223,6 +223,14 @@ That last point is the whole design constraint: our own crawl is a weekly batch 
 and handing refresh to callers turns it into *our users* hitting *their* endpoint on our
 behalf. The throttle is what keeps that boundary ours to keep rather than ours to spend.
 
+**A board read only in part.** An employer's system sometimes stops a read part-way: a
+rate limit after the first pages, or a list that ends before the count the board itself
+reports. What was read is stored, and nothing is marked closed on the strength of a partial
+list. `refresh_index` then carries `partial_read`, `read_board` carries `complete: false`
+with the reason, and a watched board reports no closures for that check. A posting the read
+did not reach keeps the last day the employer's system returned it, and stops counting as
+live once that is more than 30 days old.
+
 ## Reading the three dates
 
 Every row carries three timestamps that answer three different questions. Read together they
@@ -322,6 +330,12 @@ ohp search --company waymo --distinct          # one row per role, not one per c
 `role_group_size`. About 20% of a page is the same role listed once per city; folding is
 opt-in because each city row has its own `job_id` and `apply_channel`, which matters under a
 location or visa constraint.
+
+**An employer this index no longer reads.** `get_company_info` carries `no_longer_read`
+when the weekly crawl has stopped asking an employer's board: the board is gone from the
+address it had (`why: board_gone`, with the last day it returned postings), or the employer's
+system refuses the weekly read (`why: stopped_reading`, with the link to its own portal).
+The numbers beside it describe postings as last read, not the employer today.
 
 ## The five protocol fields
 

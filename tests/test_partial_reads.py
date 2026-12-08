@@ -178,6 +178,35 @@ def test_beisen_refused_on_a_later_page_is_a_partial_read():
     assert whole.ok and whole.count == beisen._PAGE_SIZE + 5 and whole.complete is True
 
 
+def _beisen_board(total: int):
+    """A Beisen board of `total` postings, served a page at a time."""
+    def handler(request: httpx.Request) -> httpx.Response:
+        page = json.loads(request.content)["PageIndex"]
+        first = page * beisen._PAGE_SIZE
+        rows = [{"Id": i, "JobAdName": f"工程师{i}", "PostDate": "2026-11-20"}
+                for i in range(first + 1, min(first + beisen._PAGE_SIZE, total) + 1)]
+        return httpx.Response(200, json={"Count": total, "Data": rows})
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await BeisenClient().fetch(client, "dreame")
+    return asyncio.run(go())
+
+
+def test_beisen_reads_a_board_the_size_of_dreames_whole():
+    # 2026-12-08: Dreame's board reported 2,115 postings and the reader's own ceiling was
+    # 2,000, so five weekly reads in a row returned the same first 2,000 and none of the rest.
+    res = _beisen_board(2115)
+    assert res.ok and res.count == 2115 and res.complete is True
+
+
+def test_beisen_list_longer_than_our_ceiling_is_a_partial_read(monkeypatch):
+    monkeypatch.setattr(beisen, "_MAX_PAGES", 3)
+    res = _beisen_board(3 * beisen._PAGE_SIZE + 7)
+    assert res.ok and res.count == 3 * beisen._PAGE_SIZE
+    assert res.complete is False and "page limit" in res.incomplete_reason
+
+
 # --- Li Auto ------------------------------------------------------------------
 def _lixiang(fail_second_page: bool, monkeypatch):
     monkeypatch.setattr(lixiang, "_DETAIL_DELAY_SECONDS", 0)

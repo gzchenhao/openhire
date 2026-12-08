@@ -32,7 +32,11 @@ from .base import ATSClient, FetchResult, JobRecord, PerLoopSemaphore, html_to_t
 _BEISEN_SEMAPHORE = PerLoopSemaphore(2)
 
 _PAGE_SIZE = 50
-_MAX_PAGES = 40  # 2,000 postings per tenant — far above any observed roster
+# Our own ceiling, so a tenant that never ends its list cannot run away. It was 40 pages
+# (2,000 postings) until 2026-12-08, when Dreame's board reported 2,115: every weekly read
+# since 2026-11-02 had stopped at the same first 2,000 and never reached the rest. A list
+# that still hits this ceiling is returned as a partial read, never as the whole board.
+_MAX_PAGES = 200  # 10,000 postings per tenant
 
 # Fields the portal only populates when explicitly requested.
 _DISPLAY_FIELDS = ["Category", "Kind", "LocId", "PostDate", "Salary", "WorkWeChatQrCode"]

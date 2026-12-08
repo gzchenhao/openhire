@@ -1,25 +1,25 @@
 {
-  "generated_at": "2026-12-07T17:22:09.589528+00:00",
-  "companies_in_index": 229,
-  "employers_with_live_postings": 222,
-  "live_postings": 25604,
-  "postings_unverified_over_30d": 0,
-  "postings_with_employer_posting_date": 24649,
-  "median_days_open": 82,
-  "pct_open_over_90d": 46.8,
-  "pct_open_over_180d": 29.9,
-  "pct_open_over_365d": 14.7,
-  "ghost_hi_postings": 5834,
-  "ghost_hi_with_last_touched_reported": 2158,
+  "generated_at": "2026-12-08T02:19:46.814249+00:00",
+  "companies_in_index": 227,
+  "employers_with_live_postings": 223,
+  "live_postings": 28404,
+  "postings_unverified_over_30d": 188,
+  "postings_with_employer_posting_date": 27447,
+  "median_days_open": 67,
+  "pct_open_over_90d": 41.7,
+  "pct_open_over_180d": 26.8,
+  "pct_open_over_365d": 13.2,
+  "ghost_hi_postings": 5807,
+  "ghost_hi_with_last_touched_reported": 2135,
   "pct_ghost_hi_touched_within_30d": 73,
-  "live_postings_open_to_new_grads": 891,
-  "live_postings_with_employer_published_pay": 14023,
+  "live_postings_open_to_new_grads": 1084,
+  "live_postings_with_employer_published_pay": 14369,
   "live_postings_with_employer_published_pay_by_currency": {
-    "USD": 12051,
+    "USD": 12402,
     "CNY": 1455,
-    "GBP": 199,
+    "GBP": 195,
     "EUR": 188,
-    "CAD": 71,
+    "CAD": 70,
     "SGD": 18,
     "AUD": 9,
     "BRL": 7,
@@ -35,32 +35,32 @@
     "MXV": 1
   },
   "new_postings_by_sector_30d": {
-    "window_end": "2026-12-07",
+    "window_end": "2026-12-08",
     "by_sector": {
       "autonomous_driving": {
-        "last_30d": 1311,
-        "prior_30d": 1805,
-        "change_pct": -27
+        "last_30d": 1637,
+        "prior_30d": 2016,
+        "change_pct": -19
       },
       "embodied_ai": {
-        "last_30d": 490,
-        "prior_30d": 584,
+        "last_30d": 525,
+        "prior_30d": 622,
         "change_pct": -16
       },
       "ai_infra": {
-        "last_30d": 2143,
-        "prior_30d": 4253,
-        "change_pct": -50
+        "last_30d": 2112,
+        "prior_30d": 4177,
+        "change_pct": -49
       },
       "finance": {
-        "last_30d": 70,
+        "last_30d": 72,
         "prior_30d": 14,
-        "change_pct": 400
+        "change_pct": 414
       },
       "other": {
-        "last_30d": 2317,
-        "prior_30d": 2603,
-        "change_pct": -11
+        "last_30d": 2433,
+        "prior_30d": 2524,
+        "change_pct": -4
       }
     }
   }
