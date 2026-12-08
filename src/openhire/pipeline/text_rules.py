@@ -21,10 +21,12 @@ Nothing here is a ranking input: these are the same hard filters as before.
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 from pathlib import Path
-from typing import Any, Callable
+from types import MappingProxyType
+from typing import Any, Callable, Mapping
 
 from . import extract
 
@@ -132,6 +134,33 @@ def cached(version: str | None, stored: str | None) -> dict[str, Any] | None:
     if version != RULES_VERSION or RULES_VERSION == UNREADABLE:
         return None
     return decode(stored)
+
+
+# `encode` writes the digest first: {"h":"<12 hex>",<the four answers>}. The digest is a
+# row's own; what follows it is one of a few hundred different answers on 28,000 rows.
+_DIGEST_FIRST = '{"h":"'
+
+
+@functools.lru_cache(maxsize=8192)
+def _answers_after_digest(rest: str) -> Mapping[str, Any] | None:
+    d = decode("{" + rest)
+    return None if d is None else MappingProxyType({k: d[k] for k in FIELDS})
+
+
+def answers(version: str | None, stored: str | None) -> Mapping[str, Any] | None:
+    """The four answers `cached` gives (FIELDS, without the digest), for a scan that asks
+    this of every live row: the same answer is decoded once, not once a row. Read-only, and
+    shared between the rows that carry it. None wherever `cached` is None."""
+    if version != RULES_VERSION or RULES_VERSION == UNREADABLE or not stored:
+        return None
+    if stored.startswith(_DIGEST_FIRST):
+        end = stored.find('",', len(_DIGEST_FIRST))
+        if end > 0 and stored[len(_DIGEST_FIRST):end].isalnum():
+            got = _answers_after_digest(stored[end + 2:])
+            if got is not None:
+                return got
+    d = decode(stored)
+    return None if d is None else {k: d[k] for k in FIELDS}
 
 
 def stamp_stale(session, *, every_row: bool = False, verify_text: bool = True, batch: int = 400,

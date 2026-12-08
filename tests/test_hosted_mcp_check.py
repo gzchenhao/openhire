@@ -146,9 +146,13 @@ def test_timings_print_the_seconds_and_the_count_of_each_search(monkeypatch, qui
     out = capsys.readouterr().out
     assert "search_jobs (by skill) answered in" in out and "7 postings match" in out
     assert "search_jobs (entry level) answered in" in out and "3 postings match" in out
-    # One search that reads no description and one that filters on the text; each is given
-    # longer than an ordinary call, because the slow state is what this is here to show.
-    assert [bool(a.get("entry_level")) for a, _ in seen] == [False, True]
+    assert "search_jobs (no filter) answered in" in out and "search_jobs (by title, a page of 20) answered in" in out
+    # One search that reads no description and one that filters on the text, first, as in
+    # every earlier run; then the least a search costs and the page an assistant asks for.
+    # Each is given longer than an ordinary call, because the slow state is what this is here
+    # to show.
+    assert [bool(a.get("entry_level")) for a, _ in seen] == [False, True, False, False]
+    assert [a for a, _ in seen][2:] == [{"limit": 5, "envelope": True}, {"title": ["engineer"], "envelope": True}]
     assert all(timeout == 180.0 for _, timeout in seen)
     # The version is still a positional argument when the flag comes first.
     assert mcp.main(["x", "--timings", "https://example.test", "9.9.9"]) == 0

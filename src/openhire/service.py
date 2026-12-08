@@ -18,11 +18,12 @@ import datetime as dt
 import difflib
 import functools
 import hashlib
+import json
 import re
 import secrets
 from typing import Any, Callable, Iterator
 
-from sqlalchemy import delete, case, func, literal_column, null, or_, select
+from sqlalchemy import Text, delete, case, func, literal_column, null, or_, select, type_coerce
 from sqlalchemy.orm import Session
 
 from .db import Application, Company, Job, Watch
@@ -441,6 +442,11 @@ def title_terms(title: str | list[str] | None) -> list[str]:
     return [t for t in (" ".join(str(x).split()) for x in items) if t]
 
 
+def _exclusions(terms: list[str]) -> list[str]:
+    """The exclude terms as `title_excluded` looks for them in a casefolded title."""
+    return [" ".join(t.casefold().split()) for t in terms if t.strip()]
+
+
 def title_excluded(title: str | None, terms: list[str]) -> bool:
     """True when the title contains any exclude term, literally and caselessly.
 
@@ -449,17 +455,19 @@ def title_excluded(title: str | None, terms: list[str]) -> bool:
     招聘 title (the synonym group).
     """
     text = (title or "").casefold()
-    return any(" ".join(t.casefold().split()) in text for t in terms if t.strip())
+    return any(x in text for x in _exclusions(terms))
+
+
+def _title_patterns(terms: list[str]) -> list[re.Pattern[str]]:
+    """One pattern for each alias of each term, in the order `title_matches` tries them. A
+    scan builds them once: built for every row, they were most of a title search's time."""
+    return [_title_pattern(alias) for term in terms for alias in expand_title_term(term)]
 
 
 def title_matches(title: str | None, terms: list[str]) -> bool:
     """True when the title contains any alias of ANY term (OR across terms)."""
     text = title or ""
-    return any(
-        _title_pattern(alias).search(text)
-        for term in terms
-        for alias in expand_title_term(term)
-    )
+    return any(p.search(text) for p in _title_patterns(terms))
 
 
 # What people and agents call the HR family; resolved to it rather than refused.
@@ -1061,6 +1069,114 @@ def _level_in_title(title: str | None) -> str:
     return seniority_from_title(title)
 
 
+@functools.lru_cache(maxsize=65536)
+def _family_in_scan(stored: str | None, title: str | None, hr_search: bool) -> str:
+    """The family a role_family filter holds a row to: the stored one as read today, else
+    what the free title rule is sure of, else "" (not known: the row stays in). An HR search
+    takes an unclassified row only when its title names an HR job."""
+    family = effective_role_family(stored, title) or ""
+    if not family:
+        family = classify_role_family_heuristic(title or "") or ("unclassified" if hr_search else "")
+    return family
+
+
+# --- a scan decodes what it keeps (0.9.9) -----------------------------------------------
+# 0.9.8 made a scan read an index instead of the table, and what was left of a search's time
+# was arithmetic: every live row had its tag list parsed and its three dates built before the
+# filter looked at it, and a search for "python" keeps 6,743 rows of 28,404. On the hosted
+# endpoint's tenth of a processor core that was four to five seconds a search (reports/169).
+# A scan now reads those columns the way SQLite stores them, as text, and decodes a tag
+# list once per different list and a date only when somebody asks for it.
+
+def _as_stored(session: Session, column):
+    """`column` as SQLite keeps it (text), under its own name. Elsewhere the column."""
+    if session.get_bind().dialect.name == "sqlite":
+        return type_coerce(column, Text).label(column.key)
+    return column
+
+
+def _stored_time(session: Session) -> Callable[[Any], Any]:
+    """What turns a date read through `_as_stored` into the value the column's own type
+    gives: the type's own converter, so the two cannot differ."""
+    dialect = session.get_bind().dialect
+    return Job.posted_at.type.dialect_impl(dialect).result_processor(dialect, None) or (lambda v: v)
+
+
+def _tag_sets(tags) -> tuple[tuple, frozenset, frozenset]:
+    """(the tags, their folded forms, the folded forms of the ones that are not blank)."""
+    tags = tuple(tags or ())
+    folded = frozenset(_folded_tag(x) for x in tags)
+    named = frozenset(_folded_tag(x) for x in tags if x)
+    return tags, folded, (folded if named == folded else named)
+
+
+_NO_TAGS = _tag_sets(())
+
+
+@functools.lru_cache(maxsize=32768)
+def _tags_stored(stored: str) -> tuple[tuple, frozenset, frozenset]:
+    # 9,084 different lists on 28,592 live postings (2026-12-08): two rows in three reuse one.
+    return _tag_sets(json.loads(stored))
+
+
+def _tags(value) -> tuple[tuple, frozenset, frozenset]:
+    """`_tag_sets` of a row's skills column, however the scan read it."""
+    if value is None:
+        return _NO_TAGS
+    return _tags_stored(value) if value.__class__ is str else _tag_sets(value)
+
+
+@functools.lru_cache(maxsize=32768)
+def _match_stored(requested: tuple, stored: str, title: str | None) -> float:
+    # Asked again for the same rows by the next page of a search and by every check of a watch.
+    return match_quality(list(requested), list(_tags_stored(stored)[0]), title)
+
+
+def _match(requested: tuple, value, title: str | None) -> float:
+    """pipeline.ranking.match_quality of a row whose skills column the scan read as `value`."""
+    if value.__class__ is str:
+        return _match_stored(requested, value, title)
+    return match_quality(list(requested), list(value or ()), title)
+
+
+class ScanRow:
+    """One live posting as a scan hands it back: where it sits in the table (`seq`, see
+    `_storage_order`), id, company_id, title, location, remote_policy, role_family and the
+    three dates. Not a posting: whoever needs more loads it by id. A date is built when it
+    is first asked for (ranking asks for the posting date alone)."""
+
+    __slots__ = ("seq", "id", "company_id", "title", "location", "remote_policy", "role_family",
+                 "_posted", "_first_seen", "_verified", "_time")
+    _fields = ("seq", "id", "company_id", "title", "location", "remote_policy", "role_family",
+               "posted_at", "first_seen_at", "verified_at")
+
+    def __init__(self, columns, time: Callable[[Any], Any]):
+        (self.seq, self.id, self.company_id, self.title, self.location, self.remote_policy,
+         self.role_family, self._posted, self._first_seen, self._verified) = columns
+        self._time = time
+
+    @property
+    def posted_at(self) -> dt.datetime | None:
+        v = self._posted
+        if v.__class__ is str:
+            v = self._posted = self._time(v)
+        return v
+
+    @property
+    def first_seen_at(self) -> dt.datetime | None:
+        v = self._first_seen
+        if v.__class__ is str:
+            v = self._first_seen = self._time(v)
+        return v
+
+    @property
+    def verified_at(self) -> dt.datetime | None:
+        v = self._verified
+        if v.__class__ is str:
+            v = self._verified = self._time(v)
+        return v
+
+
 def _stale_text_column():
     """The description of a row whose stored text rules are not today's, NULL for every other
     row: a scan that needs only the rules reads the text of the rows it still has to read."""
@@ -1072,7 +1188,7 @@ def _rules_from(session: Session, job_id: str, title: str | None, version: str |
     """What the scan filters on in a posting's text (pipeline.text_rules), to be indexed by
     level / min_years / hire_track / entry: the stored answer when today's rules wrote it,
     else the rules read from `text`, each only when asked for."""
-    have = text_rules.cached(version, stored)
+    have = text_rules.answers(version, stored)
     if have is not None:
         return have
     if version == text_rules.RULES_VERSION and text is None:
@@ -1109,17 +1225,26 @@ def _scan(
     posted_within_days: int | None = None,
     title_exclude: str | list[str] | None = None,
     want_rules: bool = False,
-) -> Iterator[tuple[Any, float, Any]]:
+    count_unstated: dict | None = None,
+    skills_seen: set | None = None,
+) -> Iterator[tuple[ScanRow, float, Any]]:
     """Server-side HARD FILTER (skills ∩/∀, remote, salary, freshness window) and the score of
     each live posting that passes, in no promised order.
 
-    What comes back is a scan row, not a posting: `seq` (its place in the table, see
+    What comes back is a ScanRow, not a posting: `seq` (its place in the table, see
     `_storage_order`: rank on it to break ties), id, company_id, title, location,
     remote_policy, role_family, posted_at, first_seen_at, verified_at. Those, the skill tags
     and the stored text rules are all the scan asks the database for, and all of them are in
     one index of the live postings (db/migrate.py, ix_jobs_live_scan): a scan reads that index
     and not the table, whose every row carries the description in front of the columns a
     search needs. Whoever needs more of a posting loads it by id, a page at a time.
+
+    Two things a caller would otherwise scan a second time for, counted on the way:
+    `count_unstated`, a dict, has its "entry_level_unstated" raised by one for each posting
+    that passes every filter but entry_level and says nothing either way about new graduates
+    (only when entry_level is asked for); `skills_seen`, a set, receives each requested skill
+    that some live row carries under any of its spellings (`skill_diagnostics` then has no
+    need to read the tag vocabulary for it).
 
     A stream: rows are read SCAN_BATCH at a time and a caller that keeps none of them holds
     one batch at most. The filters that decide on the text (seniority, entry_level) read the
@@ -1145,17 +1270,22 @@ def _scan(
     # the search names no skill (match_quality is then 1.0 whatever a row carries).
     requested = list(skills or []) or list(required_skills or [])
     reads_skills = bool(skills or required_skills)
+    # The first ten are a ScanRow, in its order; the rest are found by position (a row is read
+    # by position: by name costs more than the filter does).
     cols = [_storage_order(session).label("seq"), Job.id, Job.company_id, Job.title, Job.location,
-            Job.remote_policy, Job.role_family, Job.posted_at, Job.first_seen_at, Job.verified_at]
+            Job.remote_policy, Job.role_family, _as_stored(session, Job.posted_at),
+            _as_stored(session, Job.first_seen_at), _as_stored(session, Job.verified_at)]
+    i_tags = i_rules = i_text = None
     if reads_skills:
-        cols.append(Job.skills)
+        i_tags = len(cols)
+        cols.append(_as_stored(session, Job.skills))
     if reads_rules:
+        i_rules = len(cols)
         cols += [Job.text_rules_v, Job.text_rules]
-    if whole_text:
-        cols.append(Job.description_raw.label("text"))
-    elif reads_rules:
-        # The rules come from the row, or from the text of a row that still has to be read.
-        cols.append(_stale_text_column().label("text"))
+    if whole_text or reads_rules:
+        i_text = len(cols)
+        # Every remote row's text, or the text of a row whose stored rules still have to be read.
+        cols.append((Job.description_raw if whole_text else _stale_text_column()).label("text"))
     stmt = select(*cols).where(live_clause(verified_cutoff(session)))
     if remote_scope:
         # Only a remote posting has a scope (classify_remote), so only those are read.
@@ -1212,16 +1342,31 @@ def _scan(
     required_sets = [expand_skill(x) for x in (required_skills or []) if x]
     rf = (role_family or "").lower() or None
 
-    for job in session.execute(stmt.execution_options(yield_per=SCAN_BATCH)):
+    patterns = _title_patterns(terms)
+    excluded = _exclusions(ex_terms)
+    asked = tuple(requested)
+    to_time = _stored_time(session)
+    # Requested skills no row has shown yet, each with its spellings.
+    unseen = ({t: expand_skill(t) for t in {*(skills or []), *(required_skills or [])} if t}
+              if skills_seen is not None and reads_skills else {})
+    if count_unstated is not None and entry_level:
+        count_unstated["entry_level_unstated"] = 0     # this scan's own count, whatever the dict held
+
+    for r in session.execute(stmt.execution_options(yield_per=SCAN_BATCH)):
+        title_ = r[3]
         rules = None   # the row's text rules, read at most once and only when a filter asks
-        if req_sets or required_sets:
-            job_skills = {_folded_tag(x) for x in (job.skills or [])}
+        if reads_skills:
+            _, job_skills, named = _tags(r[i_tags])
+            if unseen:
+                for tag in [t for t, aliases in unseen.items() if aliases & named]:
+                    del unseen[tag]
+                    skills_seen.add(tag)
             if req_sets and not any(aliases & job_skills for aliases in req_sets):
                 continue  # ANY-overlap (skills 交集)
             if required_sets and not all(aliases & job_skills for aliases in required_sets):
                 continue  # AND — every required skill must be present
         if remote_scope:
-            scope, _ = classify_remote(job.remote_policy, job.location, job.text)
+            scope, _ = classify_remote(r[5], r[4], r[i_text])
             if scope != remote_scope:
                 continue
         # A row whose role_family is still null has not been classified yet; the newest
@@ -1233,18 +1378,20 @@ def _scan(
         # HR is decided by the title alone, so an unclassified row joins an hr search only
         # when its title names an HR job; for any other family an unsure row stays in.
         if rf:
-            jrf = effective_role_family(job.role_family, job.title) or ""
-            if not jrf:
-                jrf = classify_role_family_heuristic(job.title or "") or ("unclassified" if rf == "hr" else "")
-            if jrf and jrf != rf:
+            family = _family_in_scan(r[6], title_, rf == "hr")
+            if family and family != rf:
                 continue
-        if terms and not title_matches(job.title, terms):
-            continue
-        if ex_terms and title_excluded(job.title, ex_terms):
-            continue
-        text = job.text if whole_text or reads_rules else None
+        if terms:
+            in_title = title_ or ""
+            if not any(p.search(in_title) for p in patterns):
+                continue
+        if excluded:
+            folded_title = (title_ or "").casefold()
+            if any(x in folded_title for x in excluded):
+                continue
+        text = r[i_text] if i_text is not None else None
         if keep_levels is not None:
-            rules = _rules_from(session, job.id, job.title, job.text_rules_v, job.text_rules, text)
+            rules = _rules_from(session, r[1], title_, r[i_rules], r[i_rules + 1], text)
             level = rules["level"]
             if level not in keep_levels:
                 continue
@@ -1254,19 +1401,26 @@ def _scan(
                 if rules["hire_track"] == "experienced" or (rules["min_years"] or 0) >= EXPERIENCED_YEARS:
                     continue
         if entry_level:
+            if count_unstated is not None:
+                # This row passes everything but the entry-level filter itself.
+                if rules is None:
+                    rules = _rules_from(session, r[1], title_, r[i_rules], r[i_rules + 1], text)
+                if rules["entry"] is None:
+                    count_unstated["entry_level_unstated"] += 1
             # The same verdict as is_entry_level, from the stored answers.
-            title_level = _level_in_title(job.title)
+            title_level = _level_in_title(title_)
             if title_level in _NOT_ENTRY_TITLE_LEVELS:
                 continue
             if rules is None:
-                rules = _rules_from(session, job.id, job.title, job.text_rules_v, job.text_rules, text)
+                rules = _rules_from(session, r[1], title_, r[i_rules], r[i_rules + 1], text)
             if not _entry_verdict(title_level, rules["entry"]):
                 continue
         if want_rules and rules is None:
-            rules = _rules_from(session, job.id, job.title, job.text_rules_v, job.text_rules, text)
-        mq = match_quality(requested, job.skills, job.title) if reads_skills else 1.0
-        fr = freshness(_freshness_anchor(job), now)
-        yield job, rank_score(mq, fr), rules
+            rules = _rules_from(session, r[1], title_, r[i_rules], r[i_rules + 1], text)
+        row = ScanRow(r[:10], to_time)
+        mq = _match(asked, r[i_tags], title_) if reads_skills else 1.0
+        fr = freshness(_freshness_anchor(row), now)
+        yield row, rank_score(mq, fr), rules
 
 
 def _filter_and_rank(
@@ -1292,14 +1446,16 @@ def _filter_and_rank(
     posted_within_days: int | None = None,
     title_exclude: str | list[str] | None = None,
     total_out: dict | None = None,
+    skills_seen: set | None = None,
 ) -> list[tuple[Job, float]]:
     """The hard filter of `_scan_matches` + the FIXED sort, one page of it. Precise re-ranking
     is intentionally left to the client agent.
 
     Only ids and scores are kept while the live set is scanned; the postings of the page asked
     for are then loaded whole. `total_out`, when given, receives {"matched": n}: how many
-    postings pass the filter, whatever the page. Ask for a page, not for everything: a caller
-    that only needs a number uses `_count_matches`."""
+    postings pass the filter, whatever the page, and with entry_level also
+    "entry_level_unstated" (see `_scan`), counted in the same pass. `skills_seen`: see `_scan`.
+    Ask for a page, not for everything: a caller that only needs a number uses `_count_matches`."""
     scored: list[tuple[str, float, Any]] = [
         (row.id, score, row.seq) for row, score in _scan_matches(
             session, skills, remote, min_salary, since, now,
@@ -1307,7 +1463,8 @@ def _filter_and_rank(
             require_stated_salary=require_stated_salary, remote_scope=remote_scope,
             role_family=role_family, company_ids=company_ids, location=location, title=title,
             seniority=seniority, sector=sector, entry_level=entry_level,
-            posted_within_days=posted_within_days, title_exclude=title_exclude)
+            posted_within_days=posted_within_days, title_exclude=title_exclude,
+            count_unstated=total_out, skills_seen=skills_seen)
     ]
     # By score, and equal scores in the order the table holds the rows in: ties fall as they
     # always did, when the scan read the table and a stable sort kept its order.
@@ -1361,9 +1518,14 @@ def search_jobs(
     posted_within_days: int | None = None,
     title_exclude: str | list[str] | None = None,
     total_out: dict | None = None,
+    skills_seen: set | None = None,
 ) -> list[dict]:
     """total_out: pass a dict to receive {"matched": N}, the count of every row the filters
-    match before paging (the envelope=true answer, 0.8.61)."""
+    match before paging (the envelope=true answer, 0.8.61), and with entry_level also
+    {"entry_level_unstated": N}: of the postings the same search finds WITHOUT the entry-level
+    filter, how many say nothing either way about taking new graduates.
+    skills_seen: pass a set to receive the requested skills the search met on a live row
+    (hand it to `skill_diagnostics` as `known`)."""
     now = _now(now)
     posted_within_days = check_posted_within_days(posted_within_days)
     role_family = check_role_family(role_family)
@@ -1391,20 +1553,8 @@ def search_jobs(
         role_family=role_family, offset=offset, company_ids=company_ids,
         location=location, title=title, seniority=seniority, sector=sector,
         entry_level=bool(entry_level), posted_within_days=posted_within_days,
-        title_exclude=title_exclude, total_out=total_out,
+        title_exclude=title_exclude, total_out=total_out, skills_seen=skills_seen,
     )
-    if total_out is not None and entry_level:
-        # Of the postings the same search finds WITHOUT the entry-level filter, how many say
-        # nothing either way about taking new graduates.
-        _, total_out["entry_level_unstated"] = _count_matches(
-            session, skills, remote, min_salary, None, now,
-            required_skills=required_skills, currency=currency,
-            require_stated_salary=require_stated_salary, remote_scope=remote_scope,
-            role_family=role_family, company_ids=company_ids,
-            location=location, title=title, seniority=seniority, sector=sector,
-            entry_level=False, posted_within_days=posted_within_days, title_exclude=title_exclude,
-            also=lambda rules: rules["entry"] is None,
-        )
     company_ids = {j.company_id for j, _ in ranked}
     companies = {
         c.id: c
@@ -1445,29 +1595,35 @@ def search_jobs(
 
 
 def skill_diagnostics(
-    session: Session, skills: list[str] | None, required_skills: list[str] | None
+    session: Session, skills: list[str] | None, required_skills: list[str] | None,
+    known: set | None = None,
 ) -> tuple[list[str], dict[str, list[str]]]:
     """Which requested tags exist nowhere in the live index, and what they might have
     meant. Alias-aware: 感知 is not unknown when the index tags perception. Used on empty
     results AND on non-empty ones: a search that half-matched used to return rows and stay
     silent about the words it dropped. One pass over the live tag vocabulary, and none when
     the search names no skill (every search used to pay for it: 28,592 tag lists decoded to
-    answer a question nobody had asked)."""
+    answer a question nobody had asked) or when the search itself met every requested skill
+    on a live row: `known` is the set a scan filled (`_scan`, skills_seen)."""
     wanted = [t for t in {*(skills or []), *(required_skills or [])} if t]
+    if known:
+        # A skill the scan saw on a live row is in the vocabulary read below, whatever else
+        # the search filtered on: it would pass the test there too.
+        wanted = [t for t in wanted if t not in known]
     if not wanted:
         return [], {}
     vocab: set[str] = set()
     # DISTINCT: 9,084 different tag lists on 28,592 live postings (2026-12-08), and only a
     # list that differs can add a tag.
-    for row in session.execute(
-        select(Job.skills).where(Job.delisted_at.is_(None)).distinct()
+    for stored in session.execute(
+        select(_as_stored(session, Job.skills)).where(Job.delisted_at.is_(None)).distinct()
     ).scalars():
-        for sk in (row or []):
+        for sk in _tags(stored)[0]:
             if sk:
                 vocab.add(sk)
     # Folded, or we would tell someone their tag "exists nowhere in the index" when the
     # index simply spells it with the other separator.
-    lowered = {normalize_skill(v): v for v in vocab}
+    lowered = {_folded_tag(v): v for v in vocab}
 
     unknown, suggestions = [], {}
     for tag in wanted:

@@ -59,7 +59,7 @@ Add an MCP server of type streamable HTTP at `https://openhire-vlny.onrender.com
 { "mcpServers": { "openhire": { "command": "uvx", "args": ["openhire@latest", "serve"] } } }
 ```
 
-Needs [uv](https://docs.astral.sh/uv/). The server downloads the public index (about 60 MB) by itself on first start. On Claude Desktop, download [`openhire-0.9.8.mcpb`](https://github.com/gzchenhao/openhire/releases/latest) and double-click it: no terminal, no Python. On Cursor: [![Install MCP Server in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=openhire&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyJvcGVuaGlyZUBsYXRlc3QiLCJzZXJ2ZSJdfQ==)
+Needs [uv](https://docs.astral.sh/uv/). The server downloads the public index (about 60 MB) by itself on first start. On Claude Desktop, download [`openhire-0.9.9.mcpb`](https://github.com/gzchenhao/openhire/releases/latest) and double-click it: no terminal, no Python. On Cursor: [![Install MCP Server in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=openhire&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyJvcGVuaGlyZUBsYXRlc3QiLCJzZXJ2ZSJdfQ==)
 
 Not sure which steps are yours? The [connect guide](https://gzchenhao.github.io/openhire/connect.html) asks which assistant you use (ChatGPT, Claude, 豆包, DeepSeek, Cursor, 腾讯 WorkBuddy, VS Code) and shows only that one's steps. Every client's configuration is in the [reference](https://github.com/gzchenhao/openhire/blob/main/docs/reference.md#works-with).
 

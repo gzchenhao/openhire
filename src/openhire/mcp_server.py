@@ -399,6 +399,7 @@ def search_jobs(
                 location=location, title=title, seniority=seniority, sector=sector,
                 entry_level=entry_level, posted_within_days=posted_within_days,
                 title_exclude=title_exclude, total_out=(total := {}) if envelope else None,
+                skills_seen=(seen := set()),
             )
             if not rows and not offset:
                 # A bare [] answers two different questions identically. Say which one.
@@ -458,14 +459,14 @@ def search_jobs(
                                               "改用 seniority=[\"intern\",\"junior\",\"unknown\"]。")
                     env["headline"]["en"] += (f" {unstated} more say nothing about new graduates and are left out; to include "
                                               "them, drop entry_level and use seniority=[\"intern\",\"junior\",\"unknown\"].")
-                unknown, suggestions = service.skill_diagnostics(s, skills, required_skills)
+                unknown, suggestions = service.skill_diagnostics(s, skills, required_skills, known=seen)
                 if unknown:
                     env.update(unknown_skills=unknown, suggestions=suggestions)
                 return env
             # A half-matched search used to return rows and say nothing about the words
             # it dropped: 感知 + bev returned 20 bev rows and the reader assumed 感知 had
             # matched too. Same shape as the empty-result diagnosis, only with results.
-            unknown, suggestions = service.skill_diagnostics(s, skills, required_skills)
+            unknown, suggestions = service.skill_diagnostics(s, skills, required_skills, known=seen)
             if unknown:
                 return {
                     "results": rows,

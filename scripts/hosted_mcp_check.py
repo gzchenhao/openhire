@@ -155,10 +155,16 @@ def _watch_round_trip(url: str) -> list[str]:
 # a posting's text says (pipeline/text_rules.py): seconds when the snapshot carries stored
 # answers for the running rules, minutes when it does not (reports/164). Asked only with
 # --timings, because on a host in that second state the search keeps its one tenth of a core
-# busy long after this script has stopped waiting.
+# busy long after this script has stopped waiting. The third names no filter at all: every
+# live posting is scored, which is the least any search costs. The fourth is the page an
+# assistant asks for when it names no limit: twenty postings read whole, each with what its
+# text says (reports/170). The first two stay first, so their numbers compare with every
+# earlier run.
 TIMED_SEARCHES = (
     ("by skill", {"skills": ["python"], "limit": 5, "envelope": True}),
     ("entry level", {"entry_level": True, "limit": 5, "envelope": True}),
+    ("no filter", {"limit": 5, "envelope": True}),
+    ("by title, a page of 20", {"title": ["engineer"], "envelope": True}),
 )
 
 

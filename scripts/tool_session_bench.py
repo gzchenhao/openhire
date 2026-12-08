@@ -5,7 +5,7 @@
 
 `run` starts the MCP server in this process on a COPY of <index.db> (the file given is never
 opened for writing: the session registers watches and records applications), with the clock
-fixed, makes 112 calls (searches of every kind, employers, posting cards, postings, watches,
+fixed, makes 123 calls (searches of every kind, employers, posting cards, postings, watches,
 pay, tracked applications, the dashboard) and prints, per call, the seconds it took and the
 megabytes the process read from disk. The answers go to <out.json>.
 
@@ -15,10 +15,15 @@ out: the server draws it at random for every registration. Exit 1 when anything 
 What it is for: a change that is meant to make a query faster and nothing else. Run it on the
 released code and on the new code (another checkout: put its src first on PYTHONPATH), then
 diff. 0.9.8 (reports/169) is the worked example: 194,243 MB read and 99 s before, 2,018 MB and
-20 s after, 112 of 112 answers identical. The megabytes are logical reads (`rchar` of
-/proc/self/io), so Linux only; they do not depend on what the page cache already holds, which
-makes them the steadier of the two numbers. On the hosted instance (512 MB of memory, a tenth
-of a core) they are what a search costs.
+20 s after, 112 of 112 answers identical (the session was 112 calls then; 0.9.9 added eleven,
+reports/170). The megabytes are logical reads (`rchar` of /proc/self/io), so Linux only; they
+do not depend on what the page cache already holds, which makes them the steadier of the two
+numbers. On the hosted instance (512 MB of memory, a tenth of a core) they are what a search
+costs.
+
+`run` starts itself again with PYTHONHASHSEED=0 when it was started without: where two tags
+fold to one spelling, which of them a suggestion quotes follows the order of a set, and two
+runs must not differ by that.
 """
 
 from __future__ import annotations
@@ -131,6 +136,20 @@ def _calls(db: str) -> list[tuple[str, dict]]:
      ("search_jobs", {"location": "APAC"}),
      ("search_jobs", {"collapse_role_group": True, "company": "Anduril", "limit": 100}),
      ("search_jobs", {"entry_level": True, "seniority": ["junior", "intern"], "limit": 100}),
+     # A request that half matches, with and without the envelope: one skill the index tags,
+     # one it does not, and one it tags only where the other filters do not look.
+     ("search_jobs", {"skills": ["python", "kubernets"], "envelope": True}),
+     ("search_jobs", {"skills": ["感知", "bev", "量子计算"], "limit": 5}),
+     ("search_jobs", {"skills": ["python", "rust"], "location": "上海", "envelope": True}),
+     ("search_jobs", {"required_skills": ["python", "zzz-no-such-skill"], "skills": ["pytorch"], "envelope": True}),
+     ("search_jobs", {"skills": ["Computer-Vision", "computer_vision", ""], "limit": 30, "offset": 40}),
+     # The entry-level count beside every other filter it has to respect.
+     ("search_jobs", {"entry_level": True, "seniority": ["junior", "unknown"], "skills": ["python"], "envelope": True}),
+     ("search_jobs", {"entry_level": True, "title": ["engineer", "工程师"], "title_exclude": ["senior", "资深"], "envelope": True}),
+     ("search_jobs", {"entry_level": True, "remote_scope": "worldwide", "envelope": True}),
+     ("search_jobs", {"entry_level": True, "role_family": "hr", "posted_within_days": 60, "envelope": True}),
+     ("search_jobs", {"role_family": "hr", "title": ["hr", "招聘"], "title_exclude": ["BP"], "envelope": True}),
+     ("search_jobs", {"role_family": "research", "title": ["perception", "感知"], "envelope": True}),
     ] + [("get_company_info", {"company_id": c}) for c in companies] \
       + [("check_posting", {"job_id": j}) for j in live + dead] \
       + [("get_job", {"job_id": j, "max_chars": 20000}) for j in live[:4] + dead[:2]] \
@@ -216,6 +235,8 @@ def diff(a_path: str, b_path: str) -> int:
 
 if __name__ == "__main__":
     if len(sys.argv) == 4 and sys.argv[1] == "run":
+        if os.environ.get("PYTHONHASHSEED") != "0":
+            os.execve(sys.executable, [sys.executable, *sys.argv], {**os.environ, "PYTHONHASHSEED": "0"})
         sys.exit(run(sys.argv[2], sys.argv[3]))
     if len(sys.argv) == 4 and sys.argv[1] == "diff":
         sys.exit(diff(sys.argv[2], sys.argv[3]))
