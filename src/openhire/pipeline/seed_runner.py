@@ -26,10 +26,15 @@ class SeedStats:
     total_jobs: int = 0
     inserted: int = 0
     rejected_tenants: list[str] = None  # type: ignore
+    # What retire_dropped did this run: {"retired": [...], "removed": [...], "closed": [...],
+    # "returned": [...]}.
+    retirement: dict = None  # type: ignore
 
     def __post_init__(self):
         if self.rejected_tenants is None:
             self.rejected_tenants = []
+        if self.retirement is None:
+            self.retirement = {}
 
 
 def seed_companies(on_result=None) -> SeedStats:
@@ -74,13 +79,79 @@ def seed_companies(on_result=None) -> SeedStats:
             else:
                 # Re-point an existing employer at its current board without touching
                 # `companies.id`, so the job history stays attached to the same row.
+                if (company.ats_vendor, company.ats_tenant) != (cand.vendor, cand.tenant):
+                    # A board this index has never read: ingest takes last_crawled_at IS NULL
+                    # as "first read", when a new id cannot be counted as a re-post. And
+                    # `board_since` stays as the line between the two boards for every later
+                    # read: a posting that closed with the old board is not a closed posting
+                    # the employer then put up again.
+                    company.last_crawled_at = None
+                    company.board_since = now
                 company.name = cand.name
                 company.ats_vendor = cand.vendor
                 company.ats_tenant = cand.tenant
                 company.careers_url = client.careers_url(base_tenant(cand.tenant))
 
         apply_claims(session)
+        stats.retirement = retire_dropped(session, now)
     return stats
+
+
+def retire_dropped(session, now: dt.datetime | None = None) -> dict[str, list[str]]:
+    """Make `companies` agree with the seed list about which boards this index still reads.
+
+    The seed list is where an employer enters the public index, and until 0.9.6 nothing took
+    one out: a row dropped from the list stayed in `companies`, travelled in every snapshot,
+    and was asked for its postings every week. Citi, Barclays and Fidelity International were
+    moved to the portal directory on 2026-11-30 with the words "we stop rather than work
+    around it", and the weekly run went on asking their boards, and counting each refusal
+    against the run, until one extra refusal failed the whole refresh (reports/166).
+
+    For every company the seed list no longer carries (never one the user added):
+      * no posting was ever stored: the row is removed, so a lookup reaches the portal
+        directory's account of the employer and not an "indexed, 0 postings" one;
+      * postings are stored: the row stays as history with `retired_at` set, which is what
+        `ohp ingest` reads to leave the board alone;
+      * the board itself is gone (seed.candidates.BOARDS_GONE): its live postings are
+        closed. Their addresses stopped existing, which is what `delisted_at` records.
+        An employer we merely stopped reading keeps its postings as they are: they pass out
+        of "live" by the 30-day rule, because we do not know that they closed.
+    A company that is back in the seed list has `retired_at` cleared. Idempotent.
+    """
+    from ..db import Job
+    from ..seed.candidates import BOARDS_GONE
+
+    now = now or dt.datetime.now(dt.timezone.utc)
+    seeded = {c.slug for c in all_candidates()}
+    out: dict[str, list[str]] = {"retired": [], "removed": [], "closed": [], "returned": []}
+    for company in list(session.execute(select(Company)).scalars()):
+        if getattr(company, "user_added", False):
+            continue
+        if company.id in seeded:
+            if company.retired_at is not None:
+                company.retired_at = None
+                out["returned"].append(company.id)
+            continue
+        has_postings = session.execute(
+            select(Job.id).where(Job.company_id == company.id).limit(1)
+        ).first() is not None
+        if not has_postings:
+            session.delete(company)
+            out["removed"].append(company.id)
+            continue
+        if company.retired_at is None:
+            company.retired_at = now
+            out["retired"].append(company.id)
+        if company.id in BOARDS_GONE:
+            closed = 0
+            for job in session.execute(
+                select(Job).where(Job.company_id == company.id, Job.delisted_at.is_(None))
+            ).scalars():
+                job.delisted_at = now
+                closed += 1
+            if closed:
+                out["closed"].append(f"{company.id} ({closed})")
+    return out
 
 
 def apply_claims(session) -> int:

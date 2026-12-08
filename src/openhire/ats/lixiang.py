@@ -112,27 +112,32 @@ class LixiangClient(ATSClient):
         async with _LIXIANG_SEMAPHORE:
             rows: list[dict] = []
             status = 0
+            cut_short: str | None = None    # why the list stopped before its end, if it did
             for pageno in range(1, _MAX_PAGES + 1):
                 try:
                     data = await self._get(client, f"/{tenant}/job-page",
                                            {"page": pageno, "page_size": _PAGE_SIZE})
                 except httpx.HTTPError as exc:
-                    if rows:  # keep what we already have; a partial roster still beats none
+                    if rows:  # keep what we already have, and say the list is not whole
+                        cut_short = f"{type(exc).__name__} after {len(rows)} postings"
                         break
                     return FetchResult(ok=False, status=0, error=f"{type(exc).__name__}: {exc}")
                 except _HttpStatus as exc:
                     if rows:
+                        cut_short = f"HTTP {exc.status} after {len(rows)} postings"
                         break
                     # The real status, as beisen.py reports it: a 503 and a 403 are
                     # different stories, and the fail-over log is where they are told.
                     return FetchResult(ok=False, status=exc.status, error="non-200")
                 except ValueError as exc:
                     if rows:
+                        cut_short = f"unreadable page after {len(rows)} postings"
                         break
                     return FetchResult(ok=False, status=200, error=f"job list: {exc}")
                 status = 200
                 if not self._has_jobs_array(data):
                     if rows:
+                        cut_short = f"no jobs array after {len(rows)} postings"
                         break
                     return FetchResult(ok=False, status=200, error="no jobs array")
                 batch = data["items"]
@@ -142,6 +147,8 @@ class LixiangClient(ATSClient):
                     break
                 if isinstance(total, int) and len(rows) >= total:
                     break
+            else:
+                cut_short = f"page limit after {len(rows)} postings"
 
             details = await self._fetch_details(client, rows)
 
@@ -150,7 +157,8 @@ class LixiangClient(ATSClient):
         except Exception as exc:  # a malformed record set should not kill the crawl
             return FetchResult(ok=False, status=status, error=f"parse error: {exc}")
 
-        return FetchResult(ok=True, status=200, records=records)
+        return FetchResult(ok=True, status=200, records=records,
+                           complete=cut_short is None, incomplete_reason=cut_short)
 
     async def _fetch_details(self, client, rows) -> dict[str, dict]:
         """One serial, spaced call per posting. A posting whose detail never arrives is

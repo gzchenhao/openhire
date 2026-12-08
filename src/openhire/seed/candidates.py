@@ -82,11 +82,9 @@ _GREENHOUSE = [
     ("sofi", "SoFi"),
     ("vercel", "Vercel"),
     ("togetherai", "Together AI"),
-    ("abnormalsecurity", "Abnormal Security"),
     ("newrelic", "New Relic"),
     ("mercury", "Mercury"),
     ("discord", "Discord"),
-    ("cribl", "Cribl"),
     ("fastly", "Fastly"),
     ("tailscale", "Tailscale"),
     ("dropbox", "Dropbox"),
@@ -94,7 +92,6 @@ _GREENHOUSE = [
     ("mixpanel", "Mixpanel"),
     ("huntress", "Huntress"),
     ("cockroachlabs", "Cockroach Labs"),
-    ("webflow", "Webflow"),
     ("striveworks", "Striveworks"),
     ("honeycomb", "Honeycomb"),
     ("labelbox", "Labelbox"),
@@ -125,11 +122,9 @@ _GREENHOUSE = [
 
 # --- Lever --------------------------------------------------------------------
 _LEVER = [
-    ("shieldai", "Shield AI"),
     # 2026-11-03 (reports/135): Lever's EU instance, keyed eu.<site>; 182 live, all dated.
     ("eu.mobileye", "Mobileye", "mobileye"),
     ("palantir", "Palantir"),
-    ("mistral", "Mistral AI"),
     ("matchgroup", "Match Group"),
     ("weride", "文远知行 WeRide"),
     # v0.2 autonomous-driving / embodied-AI expansion (each verified live).
@@ -144,7 +139,6 @@ _LEVER = [
     ('plus-2', 'PlusAI', 'plusai'),  # 45 live
     ('aeva', 'Aeva'),  # 45 live
     ('picklerobot', 'Pickle Robot'),  # 9 live
-    ('tutorintelligence', 'Tutor Intelligence'),  # 59 live
     ('mujininc', 'Mujin', 'mujin'),  # 88 live
     ('MachinaLabs', 'Machina Labs', 'machinalabs'),  # 28 live
     ('SimbeRobotics', 'Simbe Robotics', 'simberobotics'),  # 17 live
@@ -167,6 +161,17 @@ _ASHBY = [
     ("wayve", "Wayve"),
     ("amplitude", "Amplitude"),
     ("carbon-robotics", "Carbon Robotics", "carbonrobotics"),
+    # Greenhouse / Lever -> Ashby, 2026-12-08 (reports/166). The old boards went quiet (Cribl's
+    # Greenhouse board 404; Webflow's answers with no postings; Shield AI's and Tutor
+    # Intelligence's Lever boards answer empty). Each Ashby board was read live with this
+    # adapter on 2026-12-08 and its own postings name the employer: Cribl 72, Webflow 31,
+    # Tutor Intelligence 76, Shield AI 703. Same company ids, so history stays attached and
+    # the old rows are delisted on the first Ashby crawl. Confirming each board from the
+    # employer's own careers page is queued for the local session (the cloud cannot open them).
+    ("cribl", "Cribl"),
+    ("webflow", "Webflow"),
+    ("tutor-intelligence", "Tutor Intelligence", "tutorintelligence"),
+    ("shield", "Shield AI", "shieldai"),
     # v0.2 autonomous-driving / embodied-AI expansion (each verified live).
     ("1x", "1X Technologies"),
     # 2026-10-08 embodied-AI startups (reports/060), each verified live on the public board API.
@@ -182,7 +187,6 @@ _ASHBY = [
     ("cohere", "Cohere"),
     ("ramp", "Ramp"),
     ("decagon", "Decagon"),
-    ("cursor", "Cursor"),
     ("langchain", "LangChain"),
     ("etched", "Etched"),
     ("replit", "Replit"),
@@ -205,7 +209,6 @@ _ASHBY = [
     ("lightning", "Lightning AI"),
     ("pika", "Pika"),
     ("ideogram", "Ideogram"),
-    ("browserbase", "Browserbase"),
     ("lancedb", "LanceDB"),
     ("runway", "Runway"),
     ("weaviate", "Weaviate"),
@@ -429,6 +432,34 @@ _HK_FINANCE: list[tuple[str, str, str, str]] = [
 ]
 
 _SELF_REPORTED = [(e.slug, e.name) for e in SELF_REPORTED_EMPLOYERS.values()]
+
+
+@dataclass(frozen=True)
+class BoardGone:
+    """A board the seed list used to read that no longer exists where it was: the vendor's
+    public endpoint answers 404 for the tenant. The employer has moved its postings somewhere
+    we have not found yet (or a system this index cannot read), so the company leaves the
+    seed list, `ohp seed` marks it retired, and its postings are closed: the addresses they
+    carried are gone, which is exactly what `delisted_at` records. When the new board is
+    found and readable, put the employer back in the seed list with the same company id and
+    delete its line here."""
+    vendor: str
+    tenant: str
+    last_read: str      # the last weekly read that returned postings
+    gone_since: str     # the earliest weekly read on record that the endpoint answered 404
+    checked: str        # the day one more identical read confirmed it
+
+
+# Measured, not inferred (reports/166): each endpoint was read once more with our own client
+# on 2026-12-08 and answered 404; the boards we could name on the other vendors we read
+# (Greenhouse, Lever, Ashby) did not exist either. Finding where each employer posts now is
+# queued for the local session, which can open their careers pages in a browser.
+BOARDS_GONE: dict[str, BoardGone] = {
+    "abnormalsecurity": BoardGone("greenhouse", "abnormalsecurity", "2026-11-30", "2026-12-07", "2026-12-08"),
+    "cursor": BoardGone("ashby", "cursor", "2026-11-30", "2026-12-07", "2026-12-08"),
+    "browserbase": BoardGone("ashby", "browserbase", "2026-11-16", "2026-11-23", "2026-12-08"),
+    "mistral": BoardGone("lever", "mistral", "2026-07-10", "2026-11-23", "2026-12-08"),
+}
 
 
 def all_candidates() -> list[Candidate]:

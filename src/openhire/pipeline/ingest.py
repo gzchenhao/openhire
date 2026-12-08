@@ -47,6 +47,10 @@ class IngestStats:
     companies_crawled: int = 0
     companies_failed: int = 0
     failed_tenants: list[str] = field(default_factory=list)
+    # Boards whose list stopped part-way (FetchResult.complete is False): what was read is
+    # stored, nothing is delisted on the strength of what was not (reports/166).
+    companies_partial: int = 0
+    partial_tenants: list[str] = field(default_factory=list)
     jobs_new: int = 0
     jobs_updated: int = 0
     jobs_unchanged: int = 0
@@ -98,7 +102,7 @@ def due_companies(session: Session, now: dt.datetime | None = None) -> list[Comp
     cold_iv = dt.timedelta(hours=config.FRESHNESS_COLD_INTERVAL_HOURS)
 
     due: list[Company] = []
-    for company in session.execute(select(Company)).scalars():
+    for company in session.execute(select(Company).where(Company.retired_at.is_(None))).scalars():
         last = company.last_crawled_at
         if last is None:
             due.append(company)
@@ -146,6 +150,12 @@ def ingest_company(
         ).scalars()
     }
     seen_ids: set[str] = set()
+    # The first read of a board (a new employer, or one `ohp seed` has just pointed at the
+    # board it moved to) cannot observe a re-post: every id on it is new to us, and a title
+    # that matches a closed posting from the old board is, as far as we can tell, the same
+    # posting carried over. Counting those as relists said that Shield AI had re-posted 499
+    # of its 703 postings the day we switched to its new board (scratch run, reports/166).
+    first_read_of_board = company.last_crawled_at is None
 
     for rec in result.records:
         pk = _job_pk(company.id, rec.ats_job_id)
@@ -154,17 +164,32 @@ def ingest_company(
         job = existing.get(pk)
 
         if job is None:
-            _insert_new_job(session, company, rec, pk, chash, extractor, stats, now, existing)
+            _insert_new_job(session, company, rec, pk, chash, extractor, stats, now, existing,
+                            detect_relist=not first_read_of_board,
+                            relist_floor=_aware(company.board_since)
+                            if company.board_since is not None else None)
         else:
             _update_job(job, rec, chash, extractor, stats, now)
 
-    # Delist detection: previously-live jobs not seen this crawl.
-    for pk, job in existing.items():
-        if pk not in seen_ids and job.delisted_at is None:
-            job.delisted_at = now
-            stats.jobs_delisted += 1
-            if len(stats.delisted_jobs) < 50:
-                stats.delisted_jobs.append({"job_id": pk, "title": job.title})
+    # Delist detection: previously-live jobs not seen this crawl. Only a whole list can say
+    # a posting is gone. A list that stopped part-way (a rate limit after the first pages, a
+    # cap the board sets) says nothing about the rows it did not reach: they keep their state
+    # and their verified_at, and pass out of "live" by the 30-day rule if no later read
+    # returns them (service.live_clause). Reading absence from a partial list as closure
+    # marked about 2,100 of NVIDIA's postings closed in November 2026 (reports/166).
+    if getattr(result, "complete", True):
+        for pk, job in existing.items():
+            if pk not in seen_ids and job.delisted_at is None:
+                job.delisted_at = now
+                stats.jobs_delisted += 1
+                if len(stats.delisted_jobs) < 50:
+                    stats.delisted_jobs.append({"job_id": pk, "title": job.title})
+    else:
+        stats.companies_partial += 1
+        reason = getattr(result, "incomplete_reason", None)
+        stats.partial_tenants.append(
+            f"{company.ats_vendor}:{company.ats_tenant}" + (f" ({reason})" if reason else "")
+        )
 
     # Recompute ghost_score for every live job (staleness grows over time), aged off the
     # real posting date when known.
@@ -188,16 +213,25 @@ def _insert_new_job(
     stats: IngestStats,
     now: dt.datetime,
     existing: dict[str, Job],
+    detect_relist: bool = True,
+    relist_floor: dt.datetime | None = None,
 ) -> None:
     """Insert a brand-new job id, applying relist inheritance if applicable."""
     first_seen = now
     relist_count = 0
 
     # Relist detection: same company, same normalized title, an existing DELISTED sibling.
-    norm = normalize_title(rec.title)
+    # Off on the first read of a board (see ingest_company). After an employer moved
+    # boards, postings the old board last returned (`relist_floor` = companies.board_since)
+    # are never the sibling: they closed because we stopped reading that board, and the same
+    # title turning up weeks later on the new one is a new opening, not a re-post.
+    norm = normalize_title(rec.title) if detect_relist else None
     if norm:
         best = None
         for other in existing.values():
+            if (relist_floor is not None and other.verified_at is not None
+                    and _aware(other.verified_at) < relist_floor):
+                continue
             if other.delisted_at is not None and normalize_title(other.title) == norm:
                 if best is None or _aware(other.delisted_at) > _aware(best.delisted_at):
                     best = other
@@ -333,7 +367,15 @@ def run_ingest(
         elif respect_interval:
             companies = due_companies(session, now)
         else:
-            companies = list(session.execute(select(Company)).scalars())
+            # "Every company" means every company this index still reads. An employer the
+            # seed list dropped (companies.retired_at) keeps its rows, and its board is not
+            # asked again: Citi, Barclays and Fidelity International were moved out of the
+            # seed list on 2026-11-30 because Workday refused the weekly read, and the weekly
+            # run went on asking them, and counting the refusals, until 0.9.6 (reports/166).
+            # Naming a company (company_ids) still reads it.
+            companies = list(
+                session.execute(select(Company).where(Company.retired_at.is_(None))).scalars()
+            )
 
         refs = [
             CompanyRef(c.id, c.ats_vendor, c.ats_tenant, c.name) for c in companies

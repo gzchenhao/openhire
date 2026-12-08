@@ -49,6 +49,16 @@ class Company(Base):
     # their postings never go into a published snapshot and survive every refresh; they
     # say where one person is looking, which makes them that person's data.
     user_added: Mapped[bool] = mapped_column(Boolean, default=False)
+    # When the public index stopped reading this employer's board (the seed list dropped it:
+    # the board is gone, or the employer's system refuses our weekly read). The row and its
+    # postings stay as history; `ohp ingest` no longer asks the board. NULL = still read.
+    # Set and cleared by `ohp seed` (pipeline/seed_runner.retire_dropped), 0.9.6.
+    retired_at: Mapped[dt.datetime | None] = mapped_column(TZDateTime)
+    # When `ohp seed` pointed this employer at the board it reads now (it moved from one
+    # system to another). Postings last returned before this moment came from the old board;
+    # relist detection never matches a new id against them, because the board they closed
+    # on is not the board being read. NULL = the employer never moved. 0.9.6.
+    board_since: Mapped[dt.datetime | None] = mapped_column(TZDateTime)
 
 
 class Job(Base):

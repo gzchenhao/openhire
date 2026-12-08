@@ -2061,6 +2061,43 @@ def hiring_trend(session: Session, company_id: str) -> dict:
     }
 
 
+def _no_longer_read(company: Company) -> dict:
+    """Why and since when the public index stopped reading this employer's board. Present on
+    get_company_info only for a retired employer (companies.retired_at): the numbers beside
+    it describe postings last read before that day, not what the employer is doing now."""
+    from .seed.candidates import BOARDS_GONE
+
+    since = _aware(company.retired_at).date().isoformat()
+    gone = BOARDS_GONE.get(company.id)
+    entry = not_indexed.by_id(company.id)
+    if gone is not None:
+        zh = (f"这家公司原来的招聘板（{gone.vendor}）已经不存在：{gone.gone_since} 起那个地址回 404，"
+              f"最后一次读到岗位是 {gone.last_read}。它现在把岗位发在哪里我们还没找到，所以 {since} 起不再读取，"
+              "原有岗位标为已下架（那些链接已经失效）。这不说明公司不招人了，去它官网的招聘页看。")
+        en = (f"The board this employer used ({gone.vendor}) no longer exists: its address has answered 404 since "
+              f"{gone.gone_since}, and the last read that returned postings was {gone.last_read}. We have not yet "
+              f"found where it posts now, so this index stopped reading it on {since} and its postings are marked "
+              "closed (those links are dead). That says nothing about whether the employer is hiring: look at the "
+              "careers page on its own site.")
+        code = "board_gone"
+    elif entry is not None:
+        zh = (f"公开索引 {since} 起不再读取这家公司：{entry.reason_zh}。已有的岗位记录停在最后一次读到的样子，"
+              "30 天没再读到就不再算在架。")
+        en = (f"The public index stopped reading this employer on {since}: {entry.reason}. The postings held are as "
+              "last read, and stop counting as live once 30 days pass without a read.")
+        code = "stopped_reading"
+    else:
+        zh = (f"公开索引 {since} 起不再读取这家公司的招聘板。已有的岗位记录停在最后一次读到的样子，"
+              "30 天没再读到就不再算在架。")
+        en = (f"The public index stopped reading this employer's board on {since}. The postings held are as last "
+              "read, and stop counting as live once 30 days pass without a read.")
+        code = "stopped_reading"
+    out = {"since": since, "why": code, "zh": zh, "en": en}
+    if entry is not None:
+        out["portal"] = entry.as_dict()
+    return out
+
+
 def get_company_info(session: Session, company_id: str, now: dt.datetime | None = None) -> dict:
     company = session.get(Company, company_id)
     if company is None:
@@ -2196,6 +2233,7 @@ def get_company_info(session: Session, company_id: str, now: dt.datetime | None 
         # not a fact about the employer.
         "unverified_over_30d": int(unverified or 0),
         "hiring_trend": hiring_trend(session, company_id),
+        **({"no_longer_read": _no_longer_read(company)} if getattr(company, "retired_at", None) else {}),
         "user_added": bool(getattr(company, "user_added", False)),
         "claimed": bool(company.verified),
         "claimed_at": _aware(company.claimed_at).isoformat() if company.claimed_at else None,
@@ -2721,9 +2759,16 @@ def _check_board_watch(session: Session, w: Watch, f: dict, since: dt.datetime |
                 "hint": board.get("hint"), "note": "板没有答复，已见清单不变，不把任何岗位报为已关闭"}
     current = {p["ats_job_id"]: p for p in board["postings"]}
     new = [p for pid, p in current.items() if pid not in seen]
-    closed = [{"ats_job_id": pid, "title": title} for pid, title in seen.items() if pid not in current]
+    whole = board.get("complete", True)
+    # Only a whole list can say a posting is gone. After a partial read nothing is reported
+    # closed and nothing already seen is forgotten, so the next whole read compares against
+    # everything this watch has seen (reports/166).
+    closed = ([{"ats_job_id": pid, "title": title} for pid, title in seen.items() if pid not in current]
+              if whole else [])
     first = since is None and not seen
     remembered = {pid: p["title"] for pid, p in current.items()}
+    if not whole:
+        remembered = {**seen, **remembered}
     if len(remembered) > _SEEN_CAP:
         remembered = dict(list(remembered.items())[:_SEEN_CAP])
     w.filters = {**f, "_seen": remembered}
@@ -2737,6 +2782,7 @@ def _check_board_watch(session: Session, w: Watch, f: dict, since: dt.datetime |
         "new_matches": [] if first else new[:MAX_PAGE_SIZE],
         "truncated": len(new) > MAX_PAGE_SIZE,
         "closed_since_last": closed,
+        **({"incomplete": board["incomplete"]} if not whole and board.get("incomplete") else {}),
         "baseline": ("Everything on this board matching the watch right now; later pulls report only "
                      "postings that appeared or disappeared since.") if first else None,
         "note": BOARD_READ_NOTE,
@@ -2975,6 +3021,15 @@ def refresh_company_index(
         "delisted": list(stats.delisted_jobs[:20]),
         "new": list(stats.new_jobs[:20]),
         "posting_dates_changed": list(stats.posting_dates_changed[:20]),
+        # Present only when the employer's board stopped answering part-way through its list:
+        # what was read is stored, and nothing was taken down, because a posting missing from
+        # a partial list is not known to be closed.
+        **({"partial_read": {
+            "boards": list(stats.partial_tenants),
+            "zh": "这次只读到这家招聘板的一部分：读到的岗位已更新；没读到的岗位保持原状，没有任何岗位因此被标为下架。",
+            "en": ("Only part of this employer's board was read this time: the postings returned were updated, "
+                   "the rest keep their state, and nothing was marked closed on the strength of a partial list."),
+        }} if stats.companies_partial else {}),
         "counts_note": ("jobs_updated counts rows whose title or description changed; a row the employer "
                         "re-saved without changing either counts as unchanged, so do not read jobs_updated: 0 "
                         "as \"nobody touched these\" and do not read a recent updated_at as an edit. "
@@ -3448,6 +3503,16 @@ def read_board(
         "ok": bool(result.ok),
         "status": result.status,
         "error": result.error,
+        # False when the board stopped answering part-way through its list (or caps the list):
+        # the postings returned are real, the list is not the whole board, and a posting that
+        # is missing from it is not known to be closed.
+        "complete": bool(getattr(result, "complete", True)) if result.ok else False,
+        **({"incomplete": {
+            "reason": getattr(result, "incomplete_reason", None),
+            "zh": "这次只读到这块招聘板的一部分（板中途不再答复，或它自己给列表设了上限）。读到的岗位是真的；没出现在这里的岗位不能说已下架。",
+            "en": ("Only part of this board was read (it stopped answering part-way, or it caps its own list). "
+                   "The postings returned are real; a posting missing from this list is not known to be closed."),
+        }} if result.ok and not getattr(result, "complete", True) else {}),
         "in_index": {"company_id": company.id, "name": company.name} if company else None,
         "count_on_board": result.count if result.ok else 0,
         "total_matching": 0,

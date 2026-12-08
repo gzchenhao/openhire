@@ -322,6 +322,15 @@ class FetchResult:
     status: int
     records: list[JobRecord] = field(default_factory=list)
     error: str | None = None
+    # False when the board's list stopped part-way: a refusal or an error after the first
+    # pages, or a cap the board puts on its own list. The records are real, but a posting
+    # that is missing from them is NOT known to be closed, so nothing downstream may read
+    # absence as closure (ingest skips its delist pass, a watched board reports nothing as
+    # closed). Found 2026-12-08 (reports/166): Workday answered 429 after NVIDIA's first
+    # pages three weeks running, the partial list came back as a whole one, and ingest
+    # marked about 2,100 postings closed that the employer had never taken down.
+    complete: bool = True
+    incomplete_reason: str | None = None
 
     @property
     def count(self) -> int:

@@ -51,10 +51,10 @@ _BY_SECTOR: dict[str, tuple[str, ...]] = {
         'bostondynamics', 'thebotcompany', 'humanoid', 'robco', 'viam', 'diligentrobotics', 'braincorp', 'serverobotics', 'cocorobotics', 'picklerobot', 'gecko-robotics', 'reflexrobotics', 'tutorintelligence', 'mujin', 'nimblerobotics', 'autostore', 'formic', 'machinalabs', 'bedrock-robotics', 'simberobotics', 'personaai', 'dreame', 'foundation-robotics', 'mytra', 'bonsai-robotics', 'wandelbots', 'franka-robotics', 'mentee-robotics',
     ),
     AI: (
-        "anthropic", "openai", "mistral", "cohere", "databricks", "scaleai", "togetherai", "nebius",
-        "coreweave", "crusoe", "cursor", "langchain", "etched", "replit", "perplexity", "baseten",
+        "anthropic", "openai", "cohere", "databricks", "scaleai", "togetherai", "nebius",
+        "coreweave", "crusoe", "langchain", "etched", "replit", "perplexity", "baseten",
         "deepgram", "mercor", "suno", "writer", "reflectionai", "fireworksai", "modal", "normalcomputing",
-        "tavus", "poolside", "lightning", "pika", "ideogram", "browserbase", "lancedb", "runway",
+        "tavus", "poolside", "lightning", "pika", "ideogram", "lancedb", "runway",
         "weaviate", "elevenlabs", "sierra", "decagon", "harvey", "abridge", "assemblyai", "stabilityai",
         "labelbox", "cresta", "gleanwork", "striveworks", "moonshot", "stepfun", "deepseek", "mthreads",
         "kunlunxin", "biren", "iluvatar", "iflytek", "4paradigm", "smartmore", "uipath", "nvidia",
@@ -62,7 +62,7 @@ _BY_SECTOR: dict[str, tuple[str, ...]] = {
     OTHER: (
         "datadog", "mongodb", "samsara", "verkada", "brex", "cloudflare", "elastic", "reddit", "affirm",
         "figma", "twilio", "gitlab", "instacart", "coinbase", "fivetran", "robinhood", "grafanalabs",
-        "gusto", "faire", "chainguard", "sofi", "vercel", "abnormalsecurity", "newrelic", "mercury",
+        "gusto", "faire", "chainguard", "sofi", "vercel", "newrelic", "mercury",
         "discord", "cribl", "fastly", "tailscale", "dropbox", "airtable", "mixpanel", "huntress",
         "cockroachlabs", "webflow", "honeycomb", "starburst", "planetscale", "imply", "netlify",
         "matchgroup", "temporaltechnologies", "clickhouse", "amplitude", "ramp", "linear", "palantir",

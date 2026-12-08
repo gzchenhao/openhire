@@ -68,12 +68,23 @@ jobs:
       - name: Re-seed company roster
         # Picks up ATS migrations committed since the last run (a moved board would
         # otherwise 404 forever). Verifies every tenant live before touching the table.
+        # It also retires employers the seed list no longer carries (their boards are not
+        # asked again) and closes the postings of a board that no longer exists.
         run: ohp seed
+
+      - name: Withdraw "closed" marks that rest on a partial list (idempotent)
+        # One-off repair from 2026-12-08 (reports/166), kept as a standing step: until 0.9.6 a
+        # board that refused us part-way through its list had the postings we did not reach
+        # marked closed. Bounded by date, so a later well-founded mark is never touched.
+        # The same script resets, once per employer, the relist counts that four employers
+        # picked up when they moved boards in October, and records the day of the move.
+        run: python scripts/undo_partial_delists.py "${{ github.workspace }}/index/openhire.db" --apply
 
       - name: Refresh from the public ATS
         # --all ignores the freshness tiers: this runs weekly, so everything is due.
         # --fail-over 10 makes a broken crawl LOUD. Nothing is deleted on failure; an
         # unreachable board just keeps its existing jobs, which then age out naturally.
+        # A board read only in part is stored as far as it was read and delists nothing.
         run: ohp ingest --all --fail-over 10
 
       - name: Repair skill-tag noise and empty-JD tags (idempotent)

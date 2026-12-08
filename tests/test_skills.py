@@ -98,7 +98,28 @@ def test_watch_filters_named_in_setup_are_real():
 def test_tailor_never_fabricates_and_never_sends():
     tailor = _text("job-tailor")
     assert "never fabricate" in tailor.lower() and "You never send it" in tailor
-    assert "${CLAUDE_SKILL_DIR}/templates/cv-zh.html" in tailor and "${CLAUDE_SKILL_DIR}/templates/cv-en.html" in tailor
+    # 0.9.6: the two pages are printed in the command itself. The local test of 2026-12-08 ran
+    # the command where reading outside the user's folder was refused, and the assistant laid
+    # the page out by itself; the files stay as the source the command is generated from.
+    assert "${CLAUDE_SKILL_DIR}" not in tailor and "do not go looking for a template file" in tailor
+    for name in ("cv-zh.html", "cv-en.html"):
+        page = (ROOT / "skills" / "job-tailor" / "templates" / name).read_text(encoding="utf-8").rstrip("\n")
+        assert page in tailor, f"{name} is not printed in the tailor command as it is on disk"
+
+
+def test_tailor_keeps_the_cvs_own_wording():
+    tailor = _text("job-tailor")
+    assert "`2018 至 2020` stays `2018 至 2020`" in tailor and "do not turn `至` or `to` into a dash" in tailor
+
+
+def test_every_command_keeps_to_one_language():
+    for name in NAMES:
+        assert "Keep the whole answer in that one language" in _text(name), name
+
+
+def test_track_does_not_work_around_a_refused_command():
+    track = _text("job-track")
+    assert "PowerShell" in track and "do not try another way" in track
 
 
 @pytest.mark.parametrize("name", ["cv-zh.html", "cv-en.html"])

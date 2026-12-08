@@ -160,6 +160,7 @@ class WorkdayClient(ATSClient):
 
         rows: list[dict] = []
         total: int | None = None
+        cut_short: str | None = None    # why the list stopped before its end, if it did
         for pageno in range(_MAX_PAGES):
             body = {"appliedFacets": {}, "limit": _PAGE, "offset": pageno * _PAGE, "searchText": ""}
             if pageno:
@@ -168,20 +169,24 @@ class WorkdayClient(ATSClient):
                 resp = await _send(lambda: client.post(self.endpoint(tenant), json=body, headers=headers))
             except httpx.HTTPError as exc:
                 if rows:
+                    cut_short = f"{type(exc).__name__} after {len(rows)} postings"
                     break
                 return FetchResult(ok=False, status=0, error=f"{type(exc).__name__}: {exc}")
             if resp.status_code != 200:
                 if rows:
+                    cut_short = f"HTTP {resp.status_code} after {len(rows)} postings"
                     break
                 return FetchResult(ok=False, status=resp.status_code, error="non-200")
             try:
                 payload = resp.json()
             except ValueError:
                 if rows:
+                    cut_short = f"invalid JSON after {len(rows)} postings"
                     break
                 return FetchResult(ok=False, status=resp.status_code, error="invalid JSON")
             if not self._has_jobs_array(payload):
                 if rows:
+                    cut_short = f"unexpected payload after {len(rows)} postings"
                     break
                 return FetchResult(ok=False, status=resp.status_code, error="unexpected payload")
             batch = [j for j in payload["jobPostings"] if isinstance(j, dict)]
@@ -196,6 +201,13 @@ class WorkdayClient(ATSClient):
                 break
             if probe_only:
                 break
+        else:
+            cut_short = f"page limit after {len(rows)} postings"
+        # A list that ended by itself but holds a page or more fewer rows than the board said
+        # it has is a capped list (Workday stops serving at 2,000): which rows fall outside the
+        # cap changes from read to read, so their absence says nothing either.
+        if cut_short is None and not probe_only and total is not None and total - len(rows) >= _PAGE:
+            cut_short = f"the list ended at {len(rows)} of {total} postings"
 
         if probe_only:
             # Seed validation (pipeline/seed_runner): one list page proves the board answers.
@@ -208,7 +220,8 @@ class WorkdayClient(ATSClient):
                     or re.search(r"\d+\s+locations", str(r.get("locationsText") or ""), re.I)]
         details = await self._fetch_details(client, tenant, rows, headers)
         records = self.parse({"jobPostings": rows, "details": details}, tenant)
-        return FetchResult(ok=True, status=200, records=records)
+        return FetchResult(ok=True, status=200, records=records,
+                           complete=cut_short is None, incomplete_reason=cut_short)
 
     async def _fetch_details(self, client: httpx.AsyncClient, tenant: str, rows: list[dict], headers: dict) -> dict[str, dict]:
         sem = asyncio.Semaphore(_DETAIL_CONCURRENCY)

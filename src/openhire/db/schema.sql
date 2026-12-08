@@ -18,7 +18,9 @@ CREATE TABLE companies (
   last_crawled_at TIMESTAMPTZ,
   response_sla_days INT,                      -- employer-declared (claim), never inferred
   claimed_at      TIMESTAMPTZ,
-  user_added      BOOLEAN DEFAULT FALSE       -- 0.8.13: the user's own addition; never in a snapshot
+  user_added      BOOLEAN DEFAULT FALSE,      -- 0.8.13: the user's own addition; never in a snapshot
+  retired_at      TIMESTAMPTZ,                -- 0.9.6: when the public index stopped reading this board
+  board_since     TIMESTAMPTZ                 -- 0.9.6: when `ohp seed` pointed this employer at the board it moved to
 );
 
 CREATE TABLE jobs (

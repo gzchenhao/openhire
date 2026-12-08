@@ -15,7 +15,7 @@ This skill uses the OpenHire MCP tools (`search_jobs`, `check_posting` and the o
 
 Do not put a web search in a tool's place. A search result is a photo of a page, often an old one; it cannot say whether a posting is still up today.
 
-Answer in the language the user writes in. When the message gives no language to go by (only a job id or a link), use the language of `openhire/profile.md`; with no profile, the language the posting is written in.
+Answer in the language the user writes in. When the message gives no language to go by (only a job id or a link), use the language of `openhire/profile.md`; with no profile, the language the posting is written in. Keep the whole answer in that one language: put any sentence you take from a tool result or from these instructions into it, and leave only names, ids, commands and file paths as they are.
 
 ## Two rules that never bend
 
@@ -39,5 +39,5 @@ The fingerprint is an anonymous key for watches and noted postings. Read it from
 2. Status. `check_applications` with the fingerprint. Quote its `summary`, then a table: closed first (stop waiting on these), then not seen for 30 days, then still up with the days. Still up does not mean a reply is coming, only that the posting was not withdrawn.
 3. If the result lists fewer postings than the file, the hosted server was redeployed and lost them: add them again from the file and say so.
 4. A posting still up, noted ten days ago or more, no reply: offer to draft a short follow-up for the user to send themselves. Never say the employer ignored them; nobody can see an employer's inbox.
-5. The dashboard. When a shell is available and OpenHire runs on this machine, run `uvx openhire dashboard --fingerprint "<fingerprint>" --out openhire/dashboard.html` and tell the user to open the file: one page with every noted posting and every watch, built locally, uploaded nowhere. When the tools come from the hosted address (results carry `hosted_reset_note`), the records are not on this machine: write the same table to `openhire/dashboard.md` instead.
+5. The dashboard. When a shell is available and OpenHire runs on this machine, run `uvx openhire dashboard --fingerprint "<fingerprint>" --out openhire/dashboard.html` and tell the user to open the file: one page with every noted posting and every watch, built locally, uploaded nowhere. Use whichever shell tool this session has (on Windows that is often PowerShell, not Bash; the command is the same). If the session will not let you run it, do not try another way: give the user that one line to run themselves, and write the same table to `openhire/dashboard.md` meanwhile. When the tools come from the hosted address (results carry `hosted_reset_note`), the records are not on this machine: write the same table to `openhire/dashboard.md` instead.
 6. Note each status change in `openhire/applications.md` with its date.

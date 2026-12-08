@@ -78,18 +78,21 @@ class BeisenClient(ATSClient):
         url = self.endpoint(tenant)
         headers = {"Referer": self.careers_url(tenant), "Content-Type": "application/json"}
         rows: list[dict] = []
+        cut_short: str | None = None    # why the list stopped before its end, if it did
 
         async with _BEISEN_SEMAPHORE:
             for page in range(_MAX_PAGES):
                 try:
                     resp = await client.post(url, json=self._body(page), headers=headers)
                 except httpx.HTTPError as exc:
-                    if rows:  # keep what we already have; a partial roster still beats none
+                    if rows:  # keep what we already have, and say the list is not whole
+                        cut_short = f"{type(exc).__name__} after {len(rows)} postings"
                         break
                     return FetchResult(ok=False, status=0, error=f"{type(exc).__name__}: {exc}")
 
                 if resp.status_code != 200:
                     if rows:
+                        cut_short = f"HTTP {resp.status_code} after {len(rows)} postings"
                         break
                     return FetchResult(ok=False, status=resp.status_code, error="non-200")
 
@@ -97,11 +100,13 @@ class BeisenClient(ATSClient):
                     payload = resp.json()
                 except ValueError:
                     if rows:
+                        cut_short = f"non-json body after {len(rows)} postings"
                         break
                     return FetchResult(ok=False, status=200, error="non-json body")
 
                 if not self._has_jobs_array(payload):
                     if rows:
+                        cut_short = f"no jobs array after {len(rows)} postings"
                         break
                     return FetchResult(ok=False, status=200, error="no jobs array")
 
@@ -112,13 +117,16 @@ class BeisenClient(ATSClient):
                     break
                 if isinstance(total, int) and len(rows) >= total:
                     break
+            else:
+                cut_short = f"page limit after {len(rows)} postings"
 
         try:
             records = self.parse({"Data": rows}, tenant)
         except Exception as exc:  # a malformed record set should not kill the crawl
             return FetchResult(ok=False, status=200, error=f"parse error: {exc}")
 
-        return FetchResult(ok=True, status=200, records=records)
+        return FetchResult(ok=True, status=200, records=records,
+                           complete=cut_short is None, incomplete_reason=cut_short)
 
     # --- parsing ---------------------------------------------------------------
     def parse(self, payload, tenant: str) -> list[JobRecord]:

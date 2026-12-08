@@ -196,6 +196,8 @@ Sixteen tools. None of them takes a résumé, a name, an email or a file: an und
 
 The CLI has the same things for a terminal: `ohp search`, `ohp card <job_id>` (the posting check, `--html` writes a page), `ohp dashboard` (one local page with every posting you noted and every watch), `ohp watch`, `ohp check-company`, `ohp read-board`, `ohp add-employer`, `ohp portals`, `ohp refresh`, `ohp doctor`.
 
+In Claude Code, the `job-track` command builds the dashboard by running `uvx openhire dashboard`. To approve that command ahead of time, allow it for both shell tools: `Bash(uvx openhire dashboard:*)` and, on Windows, `PowerShell(uvx openhire dashboard *)`. A rule for one tool does not cover the other, and on Windows the assistant often runs commands through PowerShell (Claude Code's permissions and tools reference, read 2026-12-08).
+
 Optional, entirely local: `ohp init --scan <dir>` derives a **skill fingerprint** from your
 own repos. You never write a résumé; the code never leaves your machine — only an anonymous
 vector does.

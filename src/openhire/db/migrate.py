@@ -39,6 +39,10 @@ _COMPANY_COLUMNS = {
     "claimed_at": ("TIMESTAMP", "TIMESTAMPTZ"),
     # 0.8.13: employers the user added themselves (never published, always carried over).
     "user_added": ("BOOLEAN DEFAULT 0", "BOOLEAN DEFAULT FALSE"),
+    # 0.9.6: when the public index stopped reading this employer (seed_runner.retire_dropped).
+    "retired_at": ("TIMESTAMP", "TIMESTAMPTZ"),
+    # 0.9.6: when `ohp seed` pointed this employer at the board it moved to.
+    "board_since": ("TIMESTAMP", "TIMESTAMPTZ"),
 }
 
 

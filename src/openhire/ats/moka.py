@@ -166,6 +166,7 @@ class MokaClient(ATSClient):
                 return FetchResult(ok=False, status=200, error="portal page carries no aesIv")
 
             rows: list[dict] = []
+            cut_short: str | None = None    # why the list stopped before its end, if it did
             try:
                 for pageno in range(_MAX_PAGES):
                     data = await self._post(
@@ -184,6 +185,7 @@ class MokaClient(ATSClient):
                     )
                     if not self._has_jobs_array(data):
                         if rows:
+                            cut_short = f"no jobs array after {len(rows)} postings"
                             break
                         return FetchResult(ok=False, status=200, error="no jobs array")
                     batch = data["jobs"]
@@ -193,9 +195,12 @@ class MokaClient(ATSClient):
                         break
                     if isinstance(total, int) and len(rows) >= total:
                         break
+                else:
+                    cut_short = f"page limit after {len(rows)} postings"
             except (httpx.HTTPError, ValueError) as exc:
                 if not rows:
                     return FetchResult(ok=False, status=0, error=f"job list: {exc}")
+                cut_short = f"{type(exc).__name__} after {len(rows)} postings"
 
             rows = [r for r in rows if (r.get("status") or "open") == "open"]
             details = await self._fetch_details(
@@ -207,7 +212,8 @@ class MokaClient(ATSClient):
         except Exception as exc:  # a malformed record set should not kill the crawl
             return FetchResult(ok=False, status=200, error=f"parse error: {exc}")
 
-        return FetchResult(ok=True, status=200, records=records)
+        return FetchResult(ok=True, status=200, records=records,
+                           complete=cut_short is None, incomplete_reason=cut_short)
 
     async def _fetch_details(self, client, rows, *, org, site, iv, referer) -> dict[str, dict]:
         """One serial, spaced call per job. A job whose detail never arrives is still

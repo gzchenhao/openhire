@@ -504,6 +504,11 @@ def get_company_info(company_id: str) -> dict:
     holds that went unconfirmed longer (most often a careers board that moved). Those are not
     shown by search_jobs. Nonzero means a gap in our reading, never a fact about the employer.
 
+    `no_longer_read` appears when this index has stopped reading the employer's board (the
+    board no longer exists where it was, or the employer's system refuses the weekly read):
+    give the user its `zh` or `en` sentence as it is. Every number beside it describes
+    postings last read before `since`; it says nothing about whether the employer is hiring.
+
     `claimed` is true only when the employer has claimed this tenant and we verified them by
     corporate identity, never by payment, and it never affects ranking. It is the only
     signal here that comes from the employer rather than from their public ATS data, and it
@@ -721,7 +726,9 @@ def refresh_index(company: str) -> dict:
     jobs_new / jobs_updated / jobs_delisted / jobs_unchanged, `delisted` (job_id and title of
     the rows this crawl took down, first 20), `new` (the rows it added, first 20), `posting_dates_changed` (rows whose employer-
     reported posting date moved since the last crawl, was / now; say so and quote both) and
-    `counts_note` on what the counts mean.
+    `counts_note` on what the counts mean. `partial_read` appears when the employer's board
+    stopped answering part-way through its list: what was read is updated and nothing was
+    taken down; say that, and do not read the missing postings as closed.
     """
     _await_index()
 
@@ -924,6 +931,9 @@ def read_board(url: str, location: str | None = None, title: list[str] | None = 
     or Personio (<slug>.jobs.personio.de). Any sector. To keep the employer,
     add_employer puts the same board into the user's own index.
 
+    `complete: false` (with `incomplete`) means only part of the board was read: say so,
+    and never tell the user a posting is closed because it is missing from this list.
+
     What you get: the board's own postings with title, location, the board's own posting
     date and `days_open` where it reports one (`date_signal: not_reported_by_ats` otherwise),
     a direct apply link on the employer's own tenant, and a description excerpt that starts
@@ -1048,7 +1058,9 @@ def check_watches(fingerprint: str) -> dict:
     A board watch (registered with board_url) is read live here: its entry carries
     `new_matches` (appeared on the board since the last pull), `closed_since_last` (gone
     from the board) and `total_matching`; a board that does not answer comes back as
-    `board_error` and nothing is marked closed on its account.
+    `board_error` and nothing is marked closed on its account. An entry with `incomplete`
+    was read only in part (the board stopped answering part-way): it reports nothing as
+    closed; give the user its `zh` or `en` sentence.
 
     The FIRST pull on a watch returns everything matching it, not an increment: nothing
     has been reported for that watch before. On that pull the postings are under

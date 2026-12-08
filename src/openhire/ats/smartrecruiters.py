@@ -47,25 +47,30 @@ class SmartRecruitersClient(ATSClient):
     async def fetch(self, client: httpx.AsyncClient, tenant: str) -> FetchResult:
         """Every list page, then one bounded detail call per posting for the description."""
         rows: list[dict] = []
+        cut_short: str | None = None    # why the list stopped before its end, if it did
         for pageno in range(_MAX_PAGES):
             try:
                 resp = await client.get(self.endpoint(tenant, pageno * _PAGE))
             except httpx.HTTPError as exc:
                 if rows:
+                    cut_short = f"{type(exc).__name__} after {len(rows)} postings"
                     break
                 return FetchResult(ok=False, status=0, error=f"{type(exc).__name__}: {exc}")
             if resp.status_code != 200:
                 if rows:
+                    cut_short = f"HTTP {resp.status_code} after {len(rows)} postings"
                     break
                 return FetchResult(ok=False, status=resp.status_code, error="non-200")
             try:
                 payload = resp.json()
             except ValueError:
                 if rows:
+                    cut_short = f"non-json body after {len(rows)} postings"
                     break
                 return FetchResult(ok=False, status=200, error="non-json body")
             if not self._has_jobs_array(payload):
                 if rows:
+                    cut_short = f"no jobs array after {len(rows)} postings"
                     break
                 return FetchResult(ok=False, status=200, error="no jobs array")
             batch = payload["content"]
@@ -73,6 +78,8 @@ class SmartRecruitersClient(ATSClient):
             total = payload.get("totalFound")
             if len(batch) < _PAGE or (isinstance(total, int) and len(rows) >= total):
                 break
+        else:
+            cut_short = f"page limit after {len(rows)} postings"
 
         details = await self._fetch_details(client, tenant, rows)
         for r in rows:
@@ -85,7 +92,8 @@ class SmartRecruitersClient(ATSClient):
             records = self.parse({"content": rows}, tenant)
         except Exception as exc:  # a malformed record set should not kill the crawl
             return FetchResult(ok=False, status=200, error=f"parse error: {exc}")
-        return FetchResult(ok=True, status=200, records=records)
+        return FetchResult(ok=True, status=200, records=records,
+                           complete=cut_short is None, incomplete_reason=cut_short)
 
     async def _fetch_details(self, client: httpx.AsyncClient, tenant: str, rows: list[dict]) -> dict[str, dict]:
         sem = asyncio.Semaphore(_DETAIL_CONCURRENCY)

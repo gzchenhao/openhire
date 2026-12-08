@@ -187,6 +187,12 @@ def test_seeding_does_not_reset_an_unrelated_companys_fields(seeded):
                 if ln.strip().startswith("company.") and "=" in ln}
     assert assigned == {
         "company.name", "company.ats_vendor", "company.ats_tenant", "company.careers_url",
+        # 0.9.6: cleared only when the board itself changed, so ingest knows the next read
+        # is the first of a board it has never seen (tests/test_retired_employers.py).
+        "company.last_crawled_at",
+        # 0.9.6: set at the same moment, the line between the old board's postings and the
+        # new board's for relist detection (tests/test_partial_reads.py).
+        "company.board_since",
     }
 
 

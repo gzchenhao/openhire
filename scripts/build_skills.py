@@ -25,7 +25,7 @@ This skill uses the OpenHire MCP tools (`search_jobs`, `check_posting` and the o
 
 Do not put a web search in a tool's place. A search result is a photo of a page, often an old one; it cannot say whether a posting is still up today.
 
-Answer in the language the user writes in. When the message gives no language to go by (only a job id or a link), use the language of `openhire/profile.md`; with no profile, the language the posting is written in.
+Answer in the language the user writes in. When the message gives no language to go by (only a job id or a link), use the language of `openhire/profile.md`; with no profile, the language the posting is written in. Keep the whole answer in that one language: put any sentence you take from a tool result or from these instructions into it, and leave only names, ids, commands and file paths as they are.
 """
 
 RULES = """## Two rules that never bend
@@ -162,7 +162,7 @@ SKILLS: dict[str, dict[str, str]] = {
 2. From `cv.md` only: put the evidence the posting asks for first, and use the posting's own terms where the CV truly supports them.
 3. Reformulate, never fabricate: no new employer, title, date, number or skill. When the posting asks for something the CV does not show, leave it out and tell the user.
 4. Write `openhire/cv-<job_id>.md` (write `-` for `:` in the file name). Show what changed: what moved up, what was reworded, what was left out and why.
-5. Export. Read the template that ships with this skill: `${CLAUDE_SKILL_DIR}/templates/cv-zh.html` for a Chinese CV, `${CLAUDE_SKILL_DIR}/templates/cv-en.html` for an English one (if that variable shows unfilled, the `templates` folder sits beside this file). Replace every `{{...}}` with the tailored content, delete any block that has nothing to hold, search the result for `{{` so that no placeholder is left, and write `openhire/cv-<job_id>.html`. If `cv.md` carries no phone, email or address, do not ask for them: put `（电话 · 邮箱：导出后自己填）` or `(phone · email: add yours here)` on the contact line and tell the user to type them into the file before printing. Tell the user: open it in a browser, print, save as PDF; it is laid out for one A4 page and prints on Letter too.
+5. Export. The page template is printed at the end of this file, one for a Chinese CV and one for an English one. Copy it from there; do not go looking for a template file (the same two pages sit in this skill's `templates` folder, which a session is often not allowed to read because it is outside the user's folder). Replace every `{{...}}` with the tailored content, delete any block that has nothing to hold, search the result for `{{` so that no placeholder is left, and write `openhire/cv-<job_id>.html`. Carry the CV's own wording over as it stands: dates, names and the words between them (`2018 至 2020` stays `2018 至 2020`; do not turn `至` or `to` into a dash). The only changes are the ones step 2 made. If `cv.md` carries no phone, email or address, do not ask for them: put `（电话 · 邮箱：导出后自己填）` or `(phone · email: add yours here)` on the contact line and tell the user to type them into the file before printing. Tell the user: open it in a browser, print, save as PDF; it is laid out for one A4 page and prints on Letter too.
 6. On request, a note of under 300 characters to a recruiter or hiring manager, built on one true match between the CV and the posting, written to `openhire/outreach.md`. The user sends it. You never send it, never open a platform, never log in.
 """,
     },
@@ -180,7 +180,7 @@ SKILLS: dict[str, dict[str, str]] = {
 2. Status. `check_applications` with the fingerprint. Quote its `summary`, then a table: closed first (stop waiting on these), then not seen for 30 days, then still up with the days. Still up does not mean a reply is coming, only that the posting was not withdrawn.
 3. If the result lists fewer postings than the file, the hosted server was redeployed and lost them: add them again from the file and say so.
 4. A posting still up, noted ten days ago or more, no reply: offer to draft a short follow-up for the user to send themselves. Never say the employer ignored them; nobody can see an employer's inbox.
-5. The dashboard. When a shell is available and OpenHire runs on this machine, run `uvx openhire dashboard --fingerprint "<fingerprint>" --out openhire/dashboard.html` and tell the user to open the file: one page with every noted posting and every watch, built locally, uploaded nowhere. When the tools come from the hosted address (results carry `hosted_reset_note`), the records are not on this machine: write the same table to `openhire/dashboard.md` instead.
+5. The dashboard. When a shell is available and OpenHire runs on this machine, run `uvx openhire dashboard --fingerprint "<fingerprint>" --out openhire/dashboard.html` and tell the user to open the file: one page with every noted posting and every watch, built locally, uploaded nowhere. Use whichever shell tool this session has (on Windows that is often PowerShell, not Bash; the command is the same). If the session will not let you run it, do not try another way: give the user that one line to run themselves, and write the same table to `openhire/dashboard.md` meanwhile. When the tools come from the hosted address (results carry `hosted_reset_note`), the records are not on this machine: write the same table to `openhire/dashboard.md` instead.
 6. Note each status change in `openhire/applications.md` with its date.
 """,
     },
@@ -218,6 +218,23 @@ SKILLS: dict[str, dict[str, str]] = {
 }
 
 
+TEMPLATES = (("Chinese CV", "cv-zh.html"), ("English CV", "cv-en.html"))
+
+
+def templates_block() -> str:
+    """The two CV pages, printed into the tailor command itself. The files in
+    skills/job-tailor/templates are the source; a session run without permission to read
+    outside the user's folder could not open them from the plugin cache (the local test of
+    2026-12-08, plugin 0.9.5), so the command carries their text."""
+    out = ["## The page templates\n",
+           "Use the one in the CV's language. Everything in `{{...}}` is a place for content from the tailored CV; "
+           "nothing else in the page needs changing.\n"]
+    for label, name in TEMPLATES:
+        page = (ROOT / "skills" / "job-tailor" / "templates" / name).read_text(encoding="utf-8").rstrip("\n")
+        out.append(f"### {label} (`templates/{name}`)\n\n````html\n{page}\n````\n")
+    return "\n".join(out)
+
+
 def render(name: str) -> str:
     s = SKILLS[name]
     # The description is written as a JSON string, which is also a YAML double-quoted scalar:
@@ -227,7 +244,8 @@ def render(name: str) -> str:
         front.append(f'argument-hint: "{s["hint"]}"')
     front.append("---")
     notice = CV_NOTICE + "\n" if name in READS_CV else ""
-    return "\n".join(front) + f"\n\n# {s['title']}\n\n" + BEFORE + "\n" + RULES + "\n" + FILES + "\n" + notice + s["body"]
+    tail = "\n" + templates_block() if name == "job-tailor" else ""
+    return "\n".join(front) + f"\n\n# {s['title']}\n\n" + BEFORE + "\n" + RULES + "\n" + FILES + "\n" + notice + s["body"] + tail
 
 
 def main() -> None:

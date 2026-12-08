@@ -113,6 +113,15 @@ def seed() -> None:
         f"已验证 {stats.verified} 家公司 · 共 {stats.total_jobs} 条在架 · "
         f"新增 {stats.inserted} · 拒绝 {stats.rejected}"
     )
+    gone = stats.retirement or {}
+    if gone.get("retired"):
+        console.out(f"已不在种子表、不再读取（记录保留）：{', '.join(gone['retired'])}")
+    if gone.get("closed"):
+        console.out(f"招聘板已不存在，在架岗位标为下架：{', '.join(gone['closed'])}")
+    if gone.get("removed"):
+        console.out(f"已不在种子表且从未存过岗位，公司行删除：{', '.join(gone['removed'])}")
+    if gone.get("returned"):
+        console.out(f"回到种子表，恢复读取：{', '.join(gone['returned'])}")
     console.note("入库的只是公司与其公开 ATS 端点——没有任何候选人数据")
 
 
@@ -162,9 +171,10 @@ def ingest(
         if phase == "fetch" and company_ref is not None:
             mark = "ok" if result.ok else "errmsg"
             glyph = "✓" if result.ok else "×"
+            part = "" if getattr(result, "complete", True) else "（没读完）"
             c.print(
                 f"  [{mark}]{glyph}[/] [muted]{company_ref.name}[/] "
-                f"[out]{'jobs='+str(result.count) if result.ok else result.error}[/]"
+                f"[out]{'jobs='+str(result.count)+part if result.ok else result.error}[/]"
             )
 
     stats = run_ingest(company_ids=company_ids, respect_interval=respect, on_progress=on_progress)
@@ -188,8 +198,13 @@ def _print_ingest_stats(stats) -> None:
         f"未变 {stats.jobs_unchanged} · 下架 {stats.jobs_delisted} · 重挂 {stats.jobs_relisted}"
     )
     console.out(f"LLM/启发式抽取调用：{stats.extractions}（仅 content_hash 变化时）")
+    if stats.companies_partial:
+        console.out(
+            f"{stats.companies_partial} 家只读到一部分，读到的照常入库，没读到的不标下架："
+            f"{', '.join(stats.partial_tenants[:12])}"
+        )
     if stats.companies_failed:
-        console.out(f"{stats.companies_failed} 家抓取失败：{', '.join(stats.failed_tenants[:8])}")
+        console.out(f"{stats.companies_failed} 家抓取失败：{', '.join(stats.failed_tenants[:20])}")
 
 
 def _run_daemon() -> None:
