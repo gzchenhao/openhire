@@ -58,11 +58,12 @@ _BY_SECTOR: dict[str, tuple[str, ...]] = {
         "weaviate", "elevenlabs", "sierra", "decagon", "harvey", "abridge", "assemblyai", "stabilityai",
         "labelbox", "cresta", "gleanwork", "striveworks", "moonshot", "stepfun", "deepseek", "mthreads",
         "kunlunxin", "biren", "iluvatar", "iflytek", "4paradigm", "smartmore", "uipath", "nvidia",
+        "mistral", "browserbase",
     ),
     OTHER: (
         "datadog", "mongodb", "samsara", "verkada", "brex", "cloudflare", "elastic", "reddit", "affirm",
         "figma", "twilio", "gitlab", "instacart", "coinbase", "fivetran", "robinhood", "grafanalabs",
-        "gusto", "faire", "chainguard", "sofi", "vercel", "newrelic", "mercury",
+        "gusto", "faire", "chainguard", "sofi", "vercel", "abnormalsecurity", "newrelic", "mercury",
         "discord", "cribl", "fastly", "tailscale", "dropbox", "airtable", "mixpanel", "huntress",
         "cockroachlabs", "webflow", "honeycomb", "starburst", "planetscale", "imply", "netlify",
         "matchgroup", "temporaltechnologies", "clickhouse", "amplitude", "ramp", "linear", "palantir",

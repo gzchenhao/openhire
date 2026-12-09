@@ -220,9 +220,14 @@ def test_the_four_boards_that_moved_keep_their_company_ids():
 
 def test_a_board_that_is_gone_is_not_seeded_and_three_dropped_employers_stay_dropped():
     seeded = {c.slug for c in all_candidates()}
-    assert set(BOARDS_GONE) == {"abnormalsecurity", "cursor", "browserbase", "mistral"}
+    assert set(BOARDS_GONE) == {"cursor"}
     assert not set(BOARDS_GONE) & seeded, "put an employer back in the seed list and delete its BOARDS_GONE line"
     tenants = {(c.vendor, c.tenant) for c in all_candidates()}
+    # Found again on 2026-12-09 and back on the roster under the ids their history carries.
+    back = {c.slug: (c.vendor, c.tenant) for c in all_candidates()}
+    assert back["abnormalsecurity"] == ("ashby", "Abnormal.ai")
+    assert back["mistral"] == ("ashby", "mistral.ai")
+    assert back["browserbase"] == ("greenhouse", "browserbaseinc")
     for gone in BOARDS_GONE.values():
         assert (gone.vendor, gone.tenant) not in tenants
         assert gone.last_read <= gone.gone_since <= gone.checked

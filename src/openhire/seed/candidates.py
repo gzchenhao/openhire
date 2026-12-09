@@ -38,6 +38,10 @@ class Candidate:
 _GREENHOUSE = [
     ("anthropic", "Anthropic"),
     ("gatikaiinc", "Gatik", "gatik"),  # 2026-11-03 (reports/135): 67 live, all dated
+    # Back from BOARDS_GONE, 2026-12-09: its Ashby board answered 404 from 2026-11-23; every
+    # "Apply" on browserbase.com/careers now links to this Greenhouse board (local session,
+    # browser as a visitor), read from the cloud the same day: 16, complete, all dated.
+    ("browserbaseinc", "Browserbase", "browserbase"),
     ("databricks", "Databricks"),
     ("datadog", "Datadog"),
     ("mongodb", "MongoDB"),
@@ -166,12 +170,21 @@ _ASHBY = [
     # Intelligence's Lever boards answer empty). Each Ashby board was read live with this
     # adapter on 2026-12-08 and its own postings name the employer: Cribl 72, Webflow 31,
     # Tutor Intelligence 76, Shield AI 703. Same company ids, so history stays attached and
-    # the old rows are delisted on the first Ashby crawl. Confirming each board from the
-    # employer's own careers page is queued for the local session (the cloud cannot open them).
+    # the old rows are delisted on the first Ashby crawl. Each board was then confirmed from
+    # the employer's own careers page (local session, 2026-12-09, browser as a visitor): the
+    # apply links on cribl.io, webflow.com, tutorintelligence.com and shield.ai lead to these.
     ("cribl", "Cribl"),
     ("webflow", "Webflow"),
     ("tutor-intelligence", "Tutor Intelligence", "tutorintelligence"),
     ("shield", "Shield AI", "shieldai"),
+    # Back from BOARDS_GONE, 2026-12-09. Their old boards answered 404 from 2026-11-23 /
+    # 2026-12-07; the local session followed each employer's own careers page to where it
+    # posts now (abnormal.ai/careers/open-roles embeds this Ashby board; mistral.ai/careers
+    # links "Apply now" here), and the cloud read both with this adapter the same day:
+    # Abnormal Security 83, Mistral AI 287, complete, every posting dated. Same company ids.
+    # The board name is spelled as the employer registered it, capital and dot included.
+    ("Abnormal.ai", "Abnormal Security", "abnormalsecurity"),
+    ("mistral.ai", "Mistral AI", "mistral"),
     # v0.2 autonomous-driving / embodied-AI expansion (each verified live).
     ("1x", "1X Technologies"),
     # 2026-10-08 embodied-AI startups (reports/060), each verified live on the public board API.
@@ -452,13 +465,13 @@ class BoardGone:
 
 # Measured, not inferred (reports/166): each endpoint was read once more with our own client
 # on 2026-12-08 and answered 404; the boards we could name on the other vendors we read
-# (Greenhouse, Lever, Ashby) did not exist either. Finding where each employer posts now is
-# queued for the local session, which can open their careers pages in a browser.
+# (Greenhouse, Lever, Ashby) did not exist either. The local session then opened each
+# employer's careers page in a browser (2026-12-09): Abnormal Security, Browserbase and
+# Mistral AI post on boards this index reads and are back in the seed list above. Cursor's
+# careers page showed "No open positions at this time." and linked to no hiring system, so
+# there is nothing to read and it stays here.
 BOARDS_GONE: dict[str, BoardGone] = {
-    "abnormalsecurity": BoardGone("greenhouse", "abnormalsecurity", "2026-11-30", "2026-12-07", "2026-12-08"),
     "cursor": BoardGone("ashby", "cursor", "2026-11-30", "2026-12-07", "2026-12-08"),
-    "browserbase": BoardGone("ashby", "browserbase", "2026-11-16", "2026-11-23", "2026-12-08"),
-    "mistral": BoardGone("lever", "mistral", "2026-07-10", "2026-11-23", "2026-12-08"),
 }
 
 
