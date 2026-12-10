@@ -69,3 +69,13 @@ def test_hosted_home_switches_language():
     from openhire import hosted
     page = hosted.landing_html()
     assert house_style.SWITCH in page and 'class="lang-zh"' in page and 'class="lang-en"' in page
+
+
+def test_the_company_check_page_opens_beside_the_page_it_was_reached_from():
+    """Issue #5: that page keeps a bar of its own with no way back (its EarlyTip conditions),
+    so every other page opens it in a new tab and stays where it was."""
+    from openhire import house_style
+    bar = house_style.nav("index")
+    assert '<a href="check-company.html" target="_blank" rel="noopener">查公司</a>' in bar
+    assert bar.count('target="_blank"') == 1
+    assert 'target="_blank"' not in house_style.nav("check-company")

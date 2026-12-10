@@ -107,7 +107,11 @@ def nav(current: str, home: str = "./", switch: bool = False) -> str:
         if key == current:
             items.append(f'<span class="here">{html.escape(label)}</span>')
         else:
-            items.append(f'<a href="{html.escape(href, quote=True)}">{html.escape(label)}</a>')
+            # The company-check page keeps a bar of its own with no way back (the conditions
+            # its EarlyTip column sets, tests/test_hosted.py), so it opens beside the page the
+            # visitor came from instead of replacing it (issue #5).
+            aside = ' target="_blank" rel="noopener"' if key == "check-company" else ""
+            items.append(f'<a href="{html.escape(href, quote=True)}"{aside}>{html.escape(label)}</a>')
     if switch:
         items.append(SWITCH)
     return (f'<nav class="house"><a class="brand" href="{html.escape(home, quote=True)}">Open<span>Hire</span></a>'
