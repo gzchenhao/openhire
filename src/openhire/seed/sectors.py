@@ -57,7 +57,7 @@ _BY_SECTOR: dict[str, tuple[str, ...]] = {
         "tavus", "poolside", "lightning", "pika", "ideogram", "lancedb", "runway",
         "weaviate", "elevenlabs", "sierra", "decagon", "harvey", "abridge", "assemblyai", "stabilityai",
         "labelbox", "cresta", "gleanwork", "striveworks", "moonshot", "stepfun", "deepseek", "mthreads",
-        "kunlunxin", "biren", "iluvatar", "iflytek", "4paradigm", "smartmore", "uipath", "nvidia",
+        "kunlunxin", "biren", "iluvatar", "iflytek", "4paradigm", "smartmore", "uipath",
         "mistral", "browserbase",
     ),
     OTHER: (

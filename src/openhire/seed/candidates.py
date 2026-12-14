@@ -388,8 +388,10 @@ _SMARTRECRUITERS = [
 # an unrestricted network (the cloud default network cannot reach myworkdayjobs.com).
 _WORKDAY = [
     ('bostondynamics.wd1/Boston_Dynamics', 'Boston Dynamics', 'bostondynamics'),  # 87 live
-    # 2026-11-03 (reports/135): read live from the default network; the list stops at 2,000.
-    ('nvidia.wd5/NVIDIAExternalCareerSite', 'NVIDIA', 'nvidia'),
+    # NVIDIA (nvidia.wd5/NVIDIAExternalCareerSite) was here from 2026-11-03 (reports/135) to
+    # 2026-12-14 (reports/172): Workday refused the weekly read partway from 11-17 and returned
+    # nothing on 12-08 and 12-14. It is in the portal directory now (seed/not_indexed.py); its
+    # company row keeps its postings as history and is marked no longer read by `ohp seed`.
     ('autostore.wd3/autostore', 'AutoStore', 'autostore'),  # 33 live
 ]
 

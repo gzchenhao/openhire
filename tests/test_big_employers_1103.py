@@ -19,9 +19,9 @@ def test_lever_eu_board_url_maps_to_the_eu_api():
 def test_new_seeds_and_sectors():
     slugs = {c.slug: c for c in candidates.all_candidates()}
     assert slugs["mobileye"].tenant == "eu.mobileye" and slugs["gatik"].tenant == "gatikaiinc"
-    assert slugs["nvidia"].vendor == "workday"
+    # 2026-12-14 (reports/172): NVIDIA left the seed list for the portal directory.
+    assert "nvidia" not in slugs and "nvidia" not in sectors.COMPANY_SECTOR
     assert sectors.COMPANY_SECTOR["mobileye"] == "autonomous_driving"
-    assert sectors.COMPANY_SECTOR["nvidia"] == "ai_infra"
     # reports/136: Mentee Robotics on Comeet, keyed <slug>/<uid>/<token> from its public careers page.
     assert slugs["mentee-robotics"].vendor == "comeet" and slugs["mentee-robotics"].tenant.startswith("mentee_robotics/6A.002/")
     assert sectors.COMPANY_SECTOR["mentee-robotics"] == "embodied_ai"

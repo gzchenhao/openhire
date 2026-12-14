@@ -8,11 +8,11 @@
 >
 > **Let your AI assistant find jobs straight from employers' own systems. Your résumé never reaches us.** Is the job still open? Is the company real? Check both before you apply.
 
-[![GitHub stars](https://img.shields.io/github/stars/gzchenhao/openhire?style=flat&color=E3B341)](https://github.com/gzchenhao/openhire/stargazers) ![MCP 1.0](https://img.shields.io/badge/MCP-1.0-58A6FF) ![privacy: local-first](https://img.shields.io/badge/privacy-local--first-3FB950) ![python ≥ 3.11](https://img.shields.io/badge/python-%E2%89%A5%203.11-C9D1D9) ![license: MIT](https://img.shields.io/badge/license-MIT-C9D1D9) ![223 employers hiring](https://img.shields.io/badge/employers%20hiring-223-E3B341) [![OpenHire on Glama](https://glama.ai/mcp/servers/gzchenhao/openhire/badges/score.svg)](https://glama.ai/mcp/servers/gzchenhao/openhire)
+[![GitHub stars](https://img.shields.io/github/stars/gzchenhao/openhire?style=flat&color=E3B341)](https://github.com/gzchenhao/openhire/stargazers) ![MCP 1.0](https://img.shields.io/badge/MCP-1.0-58A6FF) ![privacy: local-first](https://img.shields.io/badge/privacy-local--first-3FB950) ![python ≥ 3.11](https://img.shields.io/badge/python-%E2%89%A5%203.11-C9D1D9) ![license: MIT](https://img.shields.io/badge/license-MIT-C9D1D9) ![223 employers hiring](https://img.shields.io/badge/employers%20hiring-226-E3B341) [![OpenHire on Glama](https://glama.ai/mcp/servers/gzchenhao/openhire/badges/score.svg)](https://glama.ai/mcp/servers/gzchenhao/openhire)
 
 **OpenHire is a job-search command pack that brings its own data.** Eight commands for your AI assistant (ChatGPT, Claude, 豆包 Doubao, DeepSeek, Cursor, 腾讯 WorkBuddy): find postings, check one before you apply, see how it fits your CV, tailor the CV, follow what you applied to, prepare the interview, look at pay.
 
-Other packs help you rewrite a CV. This one first tells you whether the posting is still there, how long it has been up, and what the employer published and took down in the last 30 days. Every answer is read from the employer's own hiring system, with the employer's own dates: 223 employers and 28,404 live postings on the 2026-12-08 index ([numbers.json](https://gzchenhao.github.io/openhire/numbers.json)), re-read every week. No account, no signup, no résumé upload.
+Other packs help you rewrite a CV. This one first tells you whether the posting is still there, how long it has been up, and what the employer published and took down in the last 30 days. Every answer is read from the employer's own hiring system, with the employer's own dates: 226 employers and 26,896 live postings on the 2026-12-14 index ([numbers.json](https://gzchenhao.github.io/openhire/numbers.json)), re-read every week. No account, no signup, no résumé upload.
 
 <p align="center"><img src="https://raw.githubusercontent.com/gzchenhao/openhire/main/docs/img/posting-check-en.png" alt="A posting check: status live, 76 days up, the employer's last 30 days, stated pay beside comparable postings" width="660"></p>
 <p align="center"><sub><b>The posting check</b> (<code>job-check</code>, or just ask "is this job still open?"). A real posting on the 2026-11-30 index; three more sections follow: what it asks for, what to confirm before you apply, and what nobody can see. Facts with dates, never a verdict.</sub></p>
@@ -59,7 +59,7 @@ Add an MCP server of type streamable HTTP at `https://openhire-vlny.onrender.com
 { "mcpServers": { "openhire": { "command": "uvx", "args": ["openhire@latest", "serve"] } } }
 ```
 
-Needs [uv](https://docs.astral.sh/uv/). The server downloads the public index (about 50 MB) by itself on first start. On Claude Desktop, download [`openhire-0.9.10.mcpb`](https://github.com/gzchenhao/openhire/releases/latest) and double-click it: no terminal, no Python. On Cursor: [![Install MCP Server in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=openhire&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyJvcGVuaGlyZUBsYXRlc3QiLCJzZXJ2ZSJdfQ==)
+Needs [uv](https://docs.astral.sh/uv/). The server downloads the public index (about 50 MB) by itself on first start. On Claude Desktop, download [`openhire-0.9.11.mcpb`](https://github.com/gzchenhao/openhire/releases/latest) and double-click it: no terminal, no Python. On Cursor: [![Install MCP Server in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=openhire&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyJvcGVuaGlyZUBsYXRlc3QiLCJzZXJ2ZSJdfQ==)
 
 Not sure which steps are yours? The [connect guide](https://gzchenhao.github.io/openhire/connect.html) asks which assistant you use (ChatGPT, Claude, 豆包, DeepSeek, Cursor, 腾讯 WorkBuddy, VS Code) and shows only that one's steps. Every client's configuration is in the [reference](https://github.com/gzchenhao/openhire/blob/main/docs/reference.md#works-with).
 
@@ -129,7 +129,7 @@ What do senior perception roles in autonomous driving pay, in USD?
 Which HR and recruiting roles are open at robotics companies? Company, city and posting date
 ```
 
-- **New graduates:** say your graduation year. The assistant keeps only postings that say campus hiring, internship or no experience required, and every result states the lowest degree and the fewest years the posting requires, from its own words (1084 such live postings on the 2026-12-08 index).
+- **New graduates:** say your graduation year. The assistant keeps only postings that say campus hiring, internship or no experience required, and every result states the lowest degree and the fewest years the posting requires, from its own words (934 such live postings on the 2026-12-14 index).
 - **Work visas:** every result carries what the posting itself says about sponsorship, quoted, or says that the posting does not say.
 - **HR and recruiting roles** have their own family, so a recruiter can search their own market.
 - **Mainland China without a proxy:** when GitHub is unreachable the index downloads from a mirror on CNB (Tencent) by itself, same file, same checks.

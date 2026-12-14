@@ -65,11 +65,13 @@ SURVEY_1103_IDS = ("tesla", "baidu-apollo", "huawei", "xpeng-motors", "byd", "xi
 CEASED_IDS = ["haomo"]
 # 2026-11-30 (reports/159): Hong Kong finance Workday boards refused three weeks running.
 FINANCE_1130_IDS = ("citi-hk", "barclays-hk", "fidelity-intl-hk")
+# 2026-12-14 (reports/172): NVIDIA's Workday board, cut short from 11-17, nothing on 12-08 and 12-14.
+WORKDAY_1214_IDS = ("nvidia",)
 
 
 def test_registry_holds_the_feishu_employers_nio_the_own_page_ones_and_haomo():
     ids = [e.id for e in not_indexed.NOT_INDEXED]
-    assert ids == [*FEISHU_IDS, "nio", *OWN_PAGE_IDS, *OTHER_IDS, *SURVEY_1030_IDS, *SURVEY_1103_IDS, *CEASED_IDS, *FINANCE_1130_IDS]
+    assert ids == [*FEISHU_IDS, "nio", *OWN_PAGE_IDS, *OTHER_IDS, *SURVEY_1030_IDS, *SURVEY_1103_IDS, *CEASED_IDS, *FINANCE_1130_IDS, *WORKDAY_1214_IDS]
     assert len(set(ids)) == len(ids)
     for e in not_indexed.NOT_INDEXED:
         assert e.aliases, e.id
@@ -209,7 +211,7 @@ def test_registry_urls_are_the_confirmed_ones_and_say_what_confirmed_them():
     assert "bot-challenge" in not_indexed.by_id("innoviz").reason
     by_title = {e.id for e in not_indexed.NOT_INDEXED if e.confirmed_by == "title"}
     assert by_title == (set(urls) - {"sensetime", "nio", "deeprobotics", "haomo"} - survey_1020 - survey_1021
-                        - set(SURVEY_1030_IDS) - (set(SURVEY_1103_IDS) - {"xpeng-motors"}) - set(FINANCE_1130_IDS))
+                        - set(SURVEY_1030_IDS) - (set(SURVEY_1103_IDS) - {"xpeng-motors"}) - set(FINANCE_1130_IDS) - set(WORKDAY_1214_IDS))
     assert "zhipin.com" in not_indexed.by_id("deeprobotics").confirmed_by
     sensetime = not_indexed.by_id("sensetime")
     assert "feishucdn" in sensetime.confirmed_by and "title not retrieved" in sensetime.confirmed_by
@@ -448,3 +450,22 @@ def test_hong_kong_finance_workday_boards_are_portals_not_seeds():
         assert e.careers_url.startswith("https://") and "myworkdayjobs.com" in e.careers_url
     assert [e.id for e in not_indexed.lookup("花旗")] == ["citi-hk"]
     assert {e.id for e in not_indexed.portals("finance")} == set(FINANCE_1130_IDS)
+
+
+def test_nvidia_is_a_portal_under_the_indexed_companys_own_id(session):
+    """2026-12-14 (reports/172). The entry carries the company row's id, so the row that keeps
+    the postings read up to 12-07 quotes this reason once `ohp seed` marks it no longer read."""
+    from openhire.seed import all_candidates
+    assert "nvidia" not in {c.slug for c in all_candidates()}
+    e = not_indexed.by_id("nvidia")
+    assert e.sector == "ai_infra" and e.ats == not_indexed.WORKDAY_REFUSED_ATS
+    assert "429" in e.reason and "read_board" in e.reason and "2026-12-14" in e.reason
+    assert e.careers_url == "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite"
+    assert [x.id for x in not_indexed.lookup("英伟达")] == ["nvidia"]
+    assert EM_DASH not in e.reason + e.reason_zh
+    session.add(Company(id="nvidia", name="NVIDIA", ats_vendor="workday", ats_tenant="nvidia.wd5/NVIDIAExternalCareerSite",
+                        careers_url=e.careers_url, last_crawled_at=NOW, retired_at=NOW))
+    session.commit()
+    note = service.get_company_info(session, "nvidia")["no_longer_read"]
+    assert note["why"] == "stopped_reading" and "HTTP 429" in note["zh"] and "read_board" in note["en"]
+    assert note["portal"]["careers_url"] == e.careers_url

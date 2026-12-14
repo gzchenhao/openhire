@@ -161,6 +161,17 @@ WORKDAY_REFUSED_REASON_ZH = (
     "雇主的 Workday 招聘页连续三周对我们从 GitHub 机器发出的每周读取回「请求太多」（HTTP 429），"
     "后两周已经放慢节奏；我们停下，不绕。求职者自己电脑上的助手仍可以用 read_board 现读"
 )
+NVIDIA_REFUSED_REASON = (
+    "the employer's Workday board answered our weekly read from GitHub's machines with "
+    "a rate limit (HTTP 429) partway through its list from 2026-11-17 and returned nothing "
+    "on 2026-12-08 and 2026-12-14, at the slowed pace; we stop rather than work around it. "
+    "A seeker's own assistant can still read it live with read_board from their own computer"
+)
+NVIDIA_REFUSED_REASON_ZH = (
+    "雇主的 Workday 招聘页从 2026-11-17 起对我们从 GitHub 机器发出的每周读取在半路回「请求太多」（HTTP 429），"
+    "2026-12-08 和 2026-12-14 两次一条也没读到，而且已经放慢节奏；我们停下，不绕。"
+    "求职者自己电脑上的助手仍可以用 read_board 现读"
+)
 WORKDAY_REFUSED_VIEW = "Not checked in a browser; Workday career sites are normally public without logging in."
 WORKDAY_REFUSED_VIEW_ZH = "还没用浏览器核过；Workday 招聘页通常不登录也能看"
 DAYEE_ATS = "Dayee wecruit 大易 (hotjob.cn, not yet assessed)"
@@ -805,6 +816,18 @@ NOT_INDEXED: tuple[NotIndexedEmployer, ...] = (
         confirmed_by="read by the seed list on 2026-11-17; weekly reads refused on 11-17, 11-23 and 11-30",
         ats=WORKDAY_REFUSED_ATS, reason=WORKDAY_REFUSED_REASON, reason_zh=WORKDAY_REFUSED_REASON_ZH,
         employer_opt_in=dict(OWN_PAGE_OPT_IN), sector="finance", last_checked="2026-11-30",
+        portal_view=WORKDAY_REFUSED_VIEW, portal_view_zh=WORKDAY_REFUSED_VIEW_ZH,
+    ),
+    # 2026-12-14 (reports/172): out of the seed list the same day. The id is the indexed
+    # company's id on purpose: its row keeps the postings read up to 2026-12-07 and
+    # get_company_info quotes this reason beside them (service._no_longer_read).
+    NotIndexedEmployer(
+        id="nvidia", name="NVIDIA 英伟达",
+        aliases=("nvidia", "英伟达", "輝達", "辉达"),
+        careers_url="https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite",
+        confirmed_by="read by the seed list on 2026-11-03; weekly reads cut short from 11-17 and refused whole on 12-08 and 12-14",
+        ats=WORKDAY_REFUSED_ATS, reason=NVIDIA_REFUSED_REASON, reason_zh=NVIDIA_REFUSED_REASON_ZH,
+        employer_opt_in=dict(OWN_PAGE_OPT_IN), sector="ai_infra", last_checked="2026-12-14",
         portal_view=WORKDAY_REFUSED_VIEW, portal_view_zh=WORKDAY_REFUSED_VIEW_ZH,
     ),
 )
