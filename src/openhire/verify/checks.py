@@ -10,8 +10,9 @@ with a `status` the caller can print as-is:
     unavailable     the source could not be reached or carries no record (never a verdict)
     not_applicable  the check does not apply to this employer
 
-Network functions make exactly one plain GET each. A failure is `unavailable`, never a
-retry with a different client identity (CLAUDE.md: being blocked means stop).
+Network functions make exactly one plain GET each (the .hk registration date is one plain
+whois query to the .hk registry instead). A failure is `unavailable`, never a retry with a
+different client identity (CLAUDE.md: being blocked means stop).
 """
 
 from __future__ import annotations
@@ -248,8 +249,78 @@ def homepage_check(domain: str, icp: str | None = None, name: str | None = None)
     return out
 
 
+# .hk names: the registry (HKIRC) is not in the IANA RDAP bootstrap, so rdap.org answers 404
+# for every .hk name, registered or not, and the note read "not registered or misspelled"
+# for a live domain (futurevision.hk, 2026-12-15: a fraudulent hirer's domain, 18 days old).
+# The registry's own whois server answers on port 43 with the commencement date.
+HKIRC_WHOIS_HOST = "whois.hkirc.hk"
+HKIRC_SITE = "https://www.hkirc.hk/"
+HKIRC_SOURCE = "HKIRC whois (the .hk registry's own record)"
+_WHOIS_MAX_BYTES = 65536
+_HK_DOMAIN_RE = re.compile(r"(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+hk")
+_HK_COMMENCED_RE = re.compile(r"Domain Name Commencement Date:\s*(\d{2})-(\d{2})-(\d{4})")
+_HK_NOT_REGISTERED = "has not been registered"
+
+
+def is_hk_domain(domain: str | None) -> bool:
+    return (domain or "").strip().lower().rstrip(".").endswith(".hk")
+
+
+def _whois_hk(domain: str, timeout: float | None = None) -> str | None:
+    """One whois query to the .hk registry; None on a network failure.
+
+    The host is fixed and the caller has matched `domain` against _HK_DOMAIN_RE, so nothing
+    but a plain domain name goes on the wire."""
+    try:
+        with socket.create_connection((HKIRC_WHOIS_HOST, 43),
+                                      timeout=timeout or config.HTTP_TIMEOUT_SECONDS) as conn:
+            conn.sendall(domain.encode("ascii") + b"\r\n")
+            chunks, size = [], 0
+            while size < _WHOIS_MAX_BYTES:
+                chunk = conn.recv(4096)
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                size += len(chunk)
+        return b"".join(chunks).decode("utf-8", "replace")
+    except (OSError, UnicodeError):
+        return None
+
+
+def _domain_age_hk(domain: str) -> dict:
+    """Registration date of a .hk name from the registry's whois (commencement date)."""
+    lookup = f"可以自己到 .hk 注册局（HKIRC）网站 {HKIRC_SITE} 的 WHOIS 查询里查"
+    if not _HK_DOMAIN_RE.fullmatch(domain):
+        return {"status": "unavailable", "reason": "no_record", "source": HKIRC_SOURCE,
+                "note": "这个 .hk 域名的写法不是一个域名，没有去查；先核对拼写"}
+    text = _whois_hk(domain)
+    if text is None:
+        return {"status": "unavailable", "reason": "network", "source": HKIRC_SOURCE,
+                "note": "本次没有连上 .hk 注册局（HKIRC）的 whois 服务器（网络不通或超时），说明的是这次查询的网络，不是这个域名；" + lookup + "注册日期"}
+    if _HK_NOT_REGISTERED in text:
+        return {"status": "unavailable", "reason": "no_record", "source": HKIRC_SOURCE,
+                "note": ".hk 注册局（HKIRC）答复这个域名没有注册；先核对拼写，再用公司注册名查"}
+    m = _HK_COMMENCED_RE.search(text)
+    try:
+        registered = dt.date(int(m.group(3)), int(m.group(2)), int(m.group(1))) if m else None
+    except ValueError:
+        registered = None
+    if registered is None:
+        # The registry answered without a record and without saying "not registered" (it
+        # sends a bare code such as CMM174 at times): that says nothing about the domain.
+        return {"status": "unavailable", "source": HKIRC_SOURCE,
+                "note": ".hk 注册局（HKIRC）这次的答复里没有注册日期，也没有说这个域名没注册，说明不了这个域名；过几分钟再查一次，" + lookup}
+    age = (dt.date.today() - registered).days
+    return {"status": "verified" if age >= MIN_DOMAIN_AGE_DAYS else "not_verified",
+            "registered": registered.isoformat(), "age_days": age, "source": HKIRC_SOURCE,
+            "note": f"域名注册于 {registered}，{age} 天" + ("" if age >= MIN_DOMAIN_AGE_DAYS else f"，不足 {MIN_DOMAIN_AGE_DAYS} 天")}
+
+
 def domain_age(domain: str) -> dict:
-    """Registration date via RDAP (rdap.org bootstraps to the right registry)."""
+    """Registration date via RDAP (rdap.org bootstraps to the right registry); a .hk name
+    is asked of the .hk registry's whois, since .hk is not served by RDAP."""
+    if is_hk_domain(domain):
+        return _domain_age_hk(domain.strip().lower().rstrip("."))
     r = _get(f"https://rdap.org/domain/{domain}")
     if r is None:
         # A network failure is about this query, not about the domain: say so, or a seeker

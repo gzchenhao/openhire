@@ -343,3 +343,135 @@ def test_unreachable_homepage_after_no_rdap_record_is_not_blamed_on_the_network(
     # A .cn name has no RDAP record as a matter of course; the network note stays.
     res = _run(session, domain="nobody-robotics.cn")
     assert {i["id"]: i for i in res["checks"]}["icp_on_homepage"]["reason"] == "network"
+
+
+# --- .hk domains: the registration date comes from the .hk registry's whois (2026-12-15) ---
+
+HKIRC_REPLY = """
+----------------------------------------------------------------------
+Whois server by HKIRC
+----------------------------------------------------------------------
+
+Domain Name Information:
+
+Domain Name:  FUTUREVISION.HK
+Domain Name Commencement Date: 27-11-2026
+Expiry Date: 27-11-2027
+Re-registration Status:  Complete
+Domain Status: Active
+
+Registrar Name: Alibaba Cloud Computing Ltd.
+"""
+
+
+def _no_rdap(monkeypatch):
+    def never(url, **kw):
+        raise AssertionError("a .hk name must not be asked of RDAP: " + url)
+    monkeypatch.setattr(checks, "_get", never)
+
+
+def test_hk_domain_age_is_read_from_the_hk_registry(monkeypatch):
+    """futurevision.hk (a fraudulent JobsDB hirer, closed 2026-12-14) was 18 days old and the
+    check said 'RDAP has no record: usually not registered or misspelled', because .hk is not
+    in the RDAP bootstrap. The registry's whois carries the commencement date."""
+    _no_rdap(monkeypatch)
+    asked = []
+    monkeypatch.setattr(checks, "_whois_hk", lambda d, timeout=None: asked.append(d) or HKIRC_REPLY)
+    out = REAL_DOMAIN_AGE("FutureVision.HK.")
+    assert asked == ["futurevision.hk"]
+    assert out["registered"] == "2026-11-27" and out["source"] == checks.HKIRC_SOURCE
+    assert out["age_days"] == (dt.date.today() - dt.date(2026, 11, 27)).days
+    assert out["status"] == ("verified" if out["age_days"] >= checks.MIN_DOMAIN_AGE_DAYS else "not_verified")
+    assert "2026-11-27" in out["note"] and "RDAP" not in out["note"]
+
+    old = HKIRC_REPLY.replace("27-11-2026", "04-05-2004")
+    monkeypatch.setattr(checks, "_whois_hk", lambda d, timeout=None: old)
+    aged = REAL_DOMAIN_AGE("hkirc.hk")
+    assert aged["status"] == "verified" and aged["registered"] == "2004-05-04" and "不足" not in aged["note"]
+
+
+def test_hk_registry_answers_are_told_apart(monkeypatch):
+    _no_rdap(monkeypatch)
+    # The registry says the name is free: a record that does not exist, in its own words.
+    monkeypatch.setattr(checks, "_whois_hk", lambda d, timeout=None: "The domain has not been registered.\n")
+    free = REAL_DOMAIN_AGE("nobody-robotics.hk")
+    assert free["status"] == "unavailable" and free["reason"] == "no_record" and "没有注册" in free["note"]
+    # The registry could not be reached: about this query, not about the domain.
+    monkeypatch.setattr(checks, "_whois_hk", lambda d, timeout=None: None)
+    down = REAL_DOMAIN_AGE("nobody-robotics.hk")
+    assert down["status"] == "unavailable" and down["reason"] == "network" and "没有连上" in down["note"]
+    # A bare code (seen live: "CMM174") is neither a record nor "not registered".
+    monkeypatch.setattr(checks, "_whois_hk", lambda d, timeout=None: "CMM174\n")
+    code = REAL_DOMAIN_AGE("hsbc.com.hk")
+    assert code["status"] == "unavailable" and code.get("reason") is None
+    assert "没有注册日期" in code["note"] and "registered" not in code
+    # A date the calendar does not have is not a date.
+    monkeypatch.setattr(checks, "_whois_hk", lambda d, timeout=None: HKIRC_REPLY.replace("27-11-2026", "31-02-2026"))
+    assert REAL_DOMAIN_AGE("futurevision.hk")["status"] == "unavailable"
+
+
+def test_only_a_plain_hk_domain_name_reaches_the_registry(monkeypatch):
+    _no_rdap(monkeypatch)
+
+    def never(d, timeout=None):
+        raise AssertionError("not a domain name, must not go on the wire: " + repr(d))
+    monkeypatch.setattr(checks, "_whois_hk", never)
+    for bad in ("help\r\nevil.hk", "evil.hk\nx.hk", "a b.hk", "-x.hk", "x_y.hk", ".hk", "a..hk", "x" * 64 + ".hk"):
+        out = REAL_DOMAIN_AGE(bad)
+        assert out["status"] == "unavailable" and out["reason"] == "no_record", bad
+    assert checks.is_hk_domain("shop.com.hk") and checks.is_hk_domain("A.HK.")
+    assert not checks.is_hk_domain("hk.example.com") and not checks.is_hk_domain("thk") and not checks.is_hk_domain(None)
+
+
+def test_whois_hk_sends_one_line_and_reads_to_the_end(monkeypatch):
+    sent, closed = [], []
+
+    class Conn:
+        def __init__(self):
+            self.parts = [HKIRC_REPLY[:40].encode(), HKIRC_REPLY[40:].encode(), b""]
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            closed.append(True)
+
+        def sendall(self, data):
+            sent.append(data)
+
+        def recv(self, n):
+            return self.parts.pop(0)
+
+    where = []
+    monkeypatch.setattr(checks.socket, "create_connection", lambda addr, timeout=None: where.append((addr, timeout)) or Conn())
+    assert checks._whois_hk("futurevision.hk", timeout=3) == HKIRC_REPLY
+    assert where == [(("whois.hkirc.hk", 43), 3)] and sent == [b"futurevision.hk\r\n"] and closed == [True]
+
+    def refused(addr, timeout=None):
+        raise OSError("refused")
+    monkeypatch.setattr(checks.socket, "create_connection", refused)
+    assert checks._whois_hk("futurevision.hk") is None
+
+
+def test_checklist_names_the_hk_registry_as_source_and_in_the_privacy_note(session, monkeypatch):
+    _no_rdap_calls = []
+    monkeypatch.setattr(checks, "_whois_hk", lambda d, timeout=None: _no_rdap_calls.append(d) or HKIRC_REPLY)
+    monkeypatch.setattr(checks, "domain_age", REAL_DOMAIN_AGE)
+    res = _run(session, domain="futurevision.hk")
+    age = {i["id"]: i for i in res["checks"]}["domain_age"]
+    assert age["registered"] == "2026-11-27" and age["source"] == checks.HKIRC_SOURCE
+    assert "HKIRC" in res["privacy"] and "RDAP" not in res["privacy"]
+    assert _no_rdap_calls == ["futurevision.hk"]
+    # Any other suffix still says RDAP, and still uses the RDAP source label.
+    monkeypatch.setattr(checks, "domain_age", lambda d: {"status": "verified", "registered": "2018-03-01", "age_days": 3000, "note": ""})
+    res = _run(session, domain="nobody-robotics.com")
+    assert "RDAP" in res["privacy"] and "HKIRC" not in res["privacy"]
+    assert {i["id"]: i for i in res["checks"]}["domain_age"]["source"].startswith("RDAP")
+
+
+def test_unreachable_homepage_after_the_hk_registry_says_not_registered(session, monkeypatch):
+    monkeypatch.setattr(checks, "_whois_hk", lambda d, timeout=None: "The domain has not been registered.\n")
+    monkeypatch.setattr(checks, "domain_age", REAL_DOMAIN_AGE)
+    monkeypatch.setattr(checks, "homepage_check", lambda d, icp=None, name=None: {"status": "unavailable", "reason": "network", "note": "说明的是这次查询的网络，不是这个站"})
+    home = {i["id"]: i for i in _run(session, domain="nobody-robotics.hk")["checks"]}["icp_on_homepage"]
+    assert home["reason"] == "no_registration" and ".hk 注册局" in home["note"] and "RDAP" not in home["note"]

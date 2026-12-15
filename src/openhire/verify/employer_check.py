@@ -44,7 +44,10 @@ def _privacy_note(items: list[dict]) -> str:
     ids = {i["id"] for i in items}
     sent = []
     if "domain_age" in ids:
-        sent.append("the domain to RDAP, the Internet Archive and the company's own site")
+        # A .hk name goes to the .hk registry's whois server, not to RDAP: name what was used.
+        hk = any(i["id"] == "domain_age" and checks.is_hk_domain(i.get("domain")) for i in items)
+        registry = "the .hk registry's whois server (HKIRC)" if hk else "RDAP"
+        sent.append(f"the domain to {registry}, the Internet Archive and the company's own site")
     if any(i["id"] == "registry_record" and i["status"] in ("verified", "not_verified") for i in items):
         sent.append("the company's name to 天眼查 with your own key")
     head = ("This check sent " + " and ".join(sent) + ". ") if sent else "This check sent the company's name and domain nowhere. "
@@ -162,7 +165,7 @@ def build_checklist(
         # answered and has no record"; the first says nothing about the employer.
         age = domain_age_fn(domain)
         items.append(_item("domain_age", "域名注册日期", age.get("status", "unavailable"), age.get("note", ""),
-                           source="RDAP (the registry's own record)", domain=domain,
+                           source=age.get("source") or "RDAP (the registry's own record)", domain=domain,
                            registered=age.get("registered"), age_days=age.get("age_days"), reason=age.get("reason")))
         hist = wayback_fn(domain)
         items.append(_item("site_history", "网站历史", hist.get("status", "unavailable"), hist.get("note", ""),
@@ -173,9 +176,11 @@ def build_checklist(
                 and home.get("reason") == "network"):
             # RDAP has no registration for this name, so an unreachable homepage is what that
             # predicts; "it is the network, not the site" contradicted the line above it
-            # (persona night 2026-11-23).
+            # (persona night 2026-11-23). For a .hk name the line above is the registry's answer.
+            above = (".hk 注册局答复这个域名没有注册" if checks.is_hk_domain(domain)
+                     else "RDAP 查不到这个域名的注册记录")
             home = {**home, "reason": "no_registration",
-                    "note": "首页打不开；上面 RDAP 查不到这个域名的注册记录，两项一起看，先核对域名拼写，再用公司注册名查"}
+                    "note": f"首页打不开；上面 {above}，两项一起看，先核对域名拼写，再用公司注册名查"}
         items.append(_item("icp_on_homepage", "首页备案号", home.get("status", "unavailable"), home.get("note", ""),
                            source=f"https://{domain}/ (one GET)", icp_on_page=home.get("icp_on_page", []),
                            reason=home.get("reason")))

@@ -788,7 +788,8 @@ def check_employer(company: str | None = None, domain: str | None = None, postin
       own or self-reported (`date_source`), whether the employer claimed its tenant. For an
       employer we know but do not index (Feishu-hosted, 蔚来, or one that has ceased
       operations) the item says that instead.
-    * `domain_age` (RDAP registration date; under 180 days is reported, not judged),
+    * `domain_age` (RDAP registration date, or the .hk registry's whois for a .hk domain;
+      under 180 days is reported, not judged),
       `site_history` (earliest Wayback Machine capture), `icp_on_homepage` (the ICP 备案号
       the employer's own homepage carries, if any). These need the employer's own domain:
       pass `domain` when the employer's careers page is on a vendor host.
@@ -833,8 +834,9 @@ def check_employer(company: str | None = None, domain: str | None = None, postin
     source (a restricted network, a timeout) and says nothing about the employer; say that
     rather than "no record". `no_record` / `http_status` mean the source answered.
 
-    Privacy: this tool sends the company's name or domain to RDAP, the Internet Archive and
-    the company's own site, and to 天眼查 only with the user's key. The OFAC lists and the
+    Privacy: this tool sends the company's name or domain to RDAP (a .hk domain goes to the
+    .hk registry's whois server instead), the Internet Archive and the company's own site,
+    and to 天眼查 only with the user's key. The OFAC lists and the
     EarlyTip file are downloaded whole, so neither learns the name. Nothing about the user
     is sent anywhere, and nothing fetched is stored in the index.
 
