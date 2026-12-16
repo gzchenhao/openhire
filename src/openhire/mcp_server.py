@@ -773,7 +773,8 @@ def _with_reset_note(out):
     annotations=ToolAnnotations(title="Check an employer", readOnlyHint=True,  destructiveHint=False, idempotentHint=True,  openWorldHint=True),
 )
 def check_employer(company: str | None = None, domain: str | None = None, posting_text: str | None = None, job_id: str | None = None,
-                   message_text: str | None = None, applied_on: str | None = None) -> dict:
+                   message_text: str | None = None, applied_on: str | None = None,
+                   contact_email: str | None = None) -> dict:
     """Facts about one employer, each with a source and a time. Never a score or a verdict.
 
     Use it when the user asks "is this company real / legit / what it says it is?" or is
@@ -873,6 +874,13 @@ def check_employer(company: str | None = None, domain: str | None = None, postin
             gets an `outsourcing_words` item: which outsourcing words appear, never a verdict.
         applied_on: the day the user applied or was first contacted, YYYY-MM-DD, when they
             say it. Used only to put that date next to the domain's registration date.
+        contact_email: the e-mail address the OTHER SIDE (the hirer, the recruiter) wrote
+            from or asked the user to write to. Never the user's own address. Works alone.
+            Only its domain is used: a public mailbox (gmail, outlook, qq, 163 ...) is reported
+            as such (`contact_email` item, `public_mailbox: true`); any other domain is looked
+            up like a website when no website is known (`domain_source: contact_email`), or
+            compared with the website's domain when one is. The address is neither kept nor
+            sent anywhere. Accepted on the hosted endpoint (it is the hirer's, not the user's).
 
     Returns: `dates_side_by_side`, `checks[]` (id, label, status: verified | not_verified | unavailable |
     not_applicable | pending_user, note, source, checked_at, plus the item's own fields),
@@ -892,7 +900,8 @@ def check_employer(company: str | None = None, domain: str | None = None, postin
                         "(https://openhire-vlny.onrender.com/check-company) with the user.",
                     )
                 return service.employer_check(s, company=company, domain=domain, posting_text=posting_text, job_id=job_id,
-                                              message_text=message_text, applied_on=applied_on)
+                                              message_text=message_text, applied_on=applied_on,
+                                              contact_email=contact_email)
             except OpenHireError as e:
                 return e.as_dict()
 

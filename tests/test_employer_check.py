@@ -279,7 +279,7 @@ def test_tool_is_registered_read_only_open_world_and_says_it_is_not_a_verdict():
     assert "use it to fill `registry_record` directly instead of sending the user off to apply for a key" in doc
     assert "WorkBuddy" in doc
     assert EM_DASH not in doc and EM_DASH not in employer_check.NOT_A_VERDICT
-    assert set(t.inputSchema["properties"]) == {"company", "domain", "posting_text", "job_id", "message_text", "applied_on"}
+    assert set(t.inputSchema["properties"]) == {"company", "domain", "posting_text", "job_id", "message_text", "applied_on", "contact_email"}
     assert "job_id" in doc and "reason" in doc
 
 
@@ -590,3 +590,52 @@ def test_dates_are_put_side_by_side_without_a_conclusion(session, monkeypatch):
     with pytest.raises(OpenHireError) as e:
         out(session, now=NOW, company="minieye", applied_on="上周三")
     assert e.value.code == "ERR_BAD_QUERY"
+
+
+# --- the other side's e-mail address (reports/174, item 7; 0.9.14) ------------------------
+
+def test_a_public_mailbox_is_reported_as_such_and_nothing_is_looked_up(session, monkeypatch):
+    asked = []
+    monkeypatch.setattr(checks, "domain_age", lambda d: asked.append(d) or {"status": "verified", "registered": "2018-03-01"})
+    res = _run(session, contact_email="Hiring.Team@QQ.com")
+    by = {i["id"]: i for i in res["checks"]}
+    item = by["contact_email"]
+    assert item["status"] == "not_verified" and item["public_mailbox"] is True and item["mail_domain"] == "qq.com"
+    assert "公共邮箱" in item["note"] and "说明不了对方是哪家公司" in item["note"]
+    # A public mailbox is not the company's domain: nothing is looked up for it.
+    assert asked == [] and res["domain"] is None and by["domain"]["status"] == "not_applicable"
+    # The address itself appears nowhere in the answer, only its domain.
+    assert "hiring.team" not in json.dumps(res, ensure_ascii=False).lower()
+    assert res["query"]["contact_email_domain"] == "qq.com" and "contact_email" not in res["query"]
+    assert checks.is_public_mail("vip.163.com") and not checks.is_public_mail("chozan.co")
+
+
+def test_an_own_domain_address_is_looked_up_when_no_website_is_known(session, monkeypatch):
+    asked = []
+    monkeypatch.setattr(checks, "domain_age", lambda d: asked.append(d) or {
+        "status": "not_verified", "registered": "2026-11-27", "age_days": 18, "note": "x", "source": checks.HKIRC_SOURCE})
+    res = _run(session, contact_email="hr@FutureVision.hk", applied_on="2026-12-09")
+    by = {i["id"]: i for i in res["checks"]}
+    assert asked == ["futurevision.hk"] and res["domain"] == "futurevision.hk" and res["domain_source"] == "contact_email"
+    assert by["contact_email"]["status"] == "not_applicable" and "取自对方的邮箱" in by["contact_email"]["note"]
+    assert res["dates_side_by_side"]["days_after_domain_registration"] == {"you_applied": 12}
+    assert "contact address but its domain" in res["privacy"]
+
+
+def test_an_address_is_compared_with_the_website_domain(session):
+    same = {i["id"]: i for i in _run(session, domain="unitree.com", contact_email="jobs@hr.unitree.com")["checks"]}
+    assert same["contact_email"]["status"] == "verified" and "同一个" in same["contact_email"]["note"]
+    res = _run(session, domain="unitree.com", contact_email="jobs@unitree-careers.com")
+    other = {i["id"]: i for i in res["checks"]}["contact_email"]
+    assert other["status"] == "not_verified" and other["website_domain"] == "unitree.com"
+    assert "unitree-careers.com" in other["note"] and "两个不一样" in other["note"]
+    assert res["domain"] == "unitree.com" and res["domain_source"] == "user"  # the website wins
+    for word in ("骗", "假", "可疑", "scam", "fake"):
+        assert word not in other["note"] and word not in same["contact_email"]["note"]
+
+
+def test_a_contact_email_that_is_not_one_address_is_refused(session):
+    for bad in ("hr at futurevision", "a@b.com, c@d.com", "@qq.com", "hr@"):
+        with pytest.raises(OpenHireError) as e:
+            _run(session, contact_email=bad)
+        assert e.value.code == "ERR_BAD_QUERY", bad

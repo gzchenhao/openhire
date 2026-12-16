@@ -3388,6 +3388,7 @@ def employer_check(
     job_id: str | None = None,
     message_text: str | None = None,
     applied_on: str | None = None,
+    contact_email: str | None = None,
 ) -> dict:
     """Facts about one employer with sources and times. Never a score, never a verdict.
 
@@ -3403,11 +3404,17 @@ def employer_check(
     copying text around (reports/068).
     """
     from .verify import build_checklist
-    from .verify.checks import normalise_domain, own_domain_from_url
+    from .verify.checks import email_domain, is_public_mail, normalise_domain, own_domain_from_url
 
     posting_source = "user" if posting_text else None
     job_company = None
     posting_dates = None
+    mail_domain = None
+    if contact_email is not None:
+        mail_domain = email_domain(contact_email)
+        if mail_domain is None:
+            raise OpenHireError("ERR_BAD_QUERY", "contact_email is one e-mail address, e.g. hr@example.com: "
+                                                 "the address the other side wrote from, never the user's own.")
     if applied_on is not None:
         try:
             applied_on = dt.date.fromisoformat(str(applied_on).strip()[:10]).isoformat()
@@ -3427,8 +3434,9 @@ def employer_check(
             posting_text = "\n".join(t for t in (job.title, job.description_raw or "") if t is not None) or None
             posting_source = "index" if posting_text else None
     query = {"company": company, "domain": domain, "job_id": job_id,
-             "posting_text_given": bool(posting_text), "posting_text_source": posting_source}
-    if not (company or domain) and message_text:
+             "posting_text_given": bool(posting_text), "posting_text_source": posting_source,
+             "contact_email_domain": mail_domain}
+    if not (company or domain or mail_domain) and message_text:
         # A pasted message on its own: scan it, nothing else to look up (reports/108).
         from .verify.employer_check import text_scan_items
         items = text_scan_items(message_text=message_text)
@@ -3441,11 +3449,12 @@ def employer_check(
             "not_a_verdict": "这是文字里出现了哪些说法的清单，不是对对方的判断。",
             "privacy": "The text was read on this machine and not stored or sent anywhere.",
         }
-    if not (company or domain):
-        raise OpenHireError("ERR_BAD_QUERY", "Give a company (name or id), a domain, or a pasted message_text.")
+    if not (company or domain or mail_domain):
+        raise OpenHireError("ERR_BAD_QUERY", "Give a company (name or id), a domain, a contact_email, or a pasted message_text.")
     index_facts = None
     known = None
     resolved_domain = normalise_domain(domain) if domain else None
+    domain_source = "user" if resolved_domain else None
     if company:
         matched = [job_company] if job_company is not None else resolve_company(session, company)
         if len(matched) > 1:
@@ -3458,16 +3467,22 @@ def employer_check(
             index_facts = get_company_info(session, matched[0].id, now=now)
             if not resolved_domain:
                 resolved_domain = own_domain_from_url(matched[0].careers_url)
+                domain_source = "careers_page" if resolved_domain else None
         else:
             entries = not_indexed.lookup(company)
             if len(entries) == 1:
                 known = entries[0].as_dict()
                 if not resolved_domain:
                     resolved_domain = own_domain_from_url(known.get("careers_url"))
+                    domain_source = "careers_page" if resolved_domain else None
+    if not resolved_domain and mail_domain and not is_public_mail(mail_domain):
+        # No website known: the other side's own mail domain is the one domain we have.
+        resolved_domain, domain_source = mail_domain, "contact_email"
     return build_checklist(
         query=query, index_facts=index_facts, known_not_indexed=known,
         domain=resolved_domain, posting_text=posting_text, message_text=message_text, run_network=run_network,
         posting_dates=posting_dates, applied_on=applied_on,
+        contact_email_domain=mail_domain, domain_source=domain_source,
     )
 
 

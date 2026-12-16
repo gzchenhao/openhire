@@ -751,6 +751,7 @@ def check_company(
     jd: typer.FileText = typer.Option(None, "--jd", help="A file with the posting text, for the red-flag check."),
     job: str = typer.Option(None, "--job", help="A job id from search: the employer and the posting text come from the index."),
     message: typer.FileText = typer.Option(None, "--message", help="A file with what the other side sent you (chat, private message): scanned here for scam lures and outsourcing words, not kept."),
+    contact_email: str = typer.Option(None, "--contact-email", help="The address the other side wrote from (never your own): only its domain is used."),
     applied_on: str = typer.Option(None, "--applied-on", help="The day you applied, YYYY-MM-DD: put next to the domain's registration date."),
     offline: bool = typer.Option(False, "--offline", help="Skip the network checks."),
     as_json: bool = typer.Option(False, "--json", help="Print the raw result as JSON (for scripts/run_local_tasks.py)."),
@@ -767,7 +768,7 @@ def check_company(
     with session_scope() as s:
         try:
             res = service.employer_check(s, company=company, domain=domain, posting_text=text, run_network=not offline,
-                                         job_id=job, message_text=msg, applied_on=applied_on)
+                                         job_id=job, message_text=msg, applied_on=applied_on, contact_email=contact_email)
         except OpenHireError as e:
             if as_json:
                 print(_json.dumps(e.as_dict(), ensure_ascii=False))

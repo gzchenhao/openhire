@@ -107,6 +107,32 @@ def normalise_domain(value: str | None) -> str:
     return v[4:] if v.startswith("www.") else v
 
 
+# Mailbox providers anyone can sign up to (reports/174, item 7). An address on one of these
+# says nothing about which company is behind it; an address on any other domain points at a
+# domain that can be looked up like a company's site. Kept short and well known on purpose.
+PUBLIC_MAIL_DOMAINS = frozenset({
+    "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com",
+    "yahoo.com", "yahoo.com.hk", "yahoo.com.tw", "yahoo.co.jp", "ymail.com", "icloud.com",
+    "me.com", "mac.com", "aol.com", "proton.me", "protonmail.com", "gmx.com", "gmx.net",
+    "mail.com", "yandex.com", "yandex.ru", "zoho.com", "naver.com", "hanmail.net",
+    "qq.com", "foxmail.com", "163.com", "126.com", "yeah.net", "sina.com", "sina.cn",
+    "sohu.com", "139.com", "189.cn", "wo.cn", "aliyun.com", "tom.com", "21cn.com",
+    "netvigator.com",
+})
+_EMAIL_RE = re.compile(r"[^@\s<>()\[\],;:\"]+@((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63})")
+
+
+def email_domain(address: str | None) -> str | None:
+    """The domain of one e-mail address, lower case; None when it is not one address."""
+    m = _EMAIL_RE.fullmatch((address or "").strip().lower().rstrip("."))
+    return normalise_domain(m.group(1)) if m else None
+
+
+def is_public_mail(domain: str | None) -> bool:
+    d = normalise_domain(domain)
+    return bool(d) and any(d == p or d.endswith("." + p) for p in PUBLIC_MAIL_DOMAINS)
+
+
 def same_domain(host: str | None, domain: str) -> bool:
     h = normalise_domain(host)
     return bool(h) and (h == domain or h.endswith("." + domain))

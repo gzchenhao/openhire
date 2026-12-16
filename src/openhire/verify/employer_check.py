@@ -48,6 +48,8 @@ def _privacy_note(items: list[dict]) -> str:
         hk = any(i["id"] == "domain_age" and checks.is_hk_domain(i.get("domain")) for i in items)
         registry = "the .hk registry's whois server (HKIRC)" if hk else "RDAP"
         sent.append(f"the domain to {registry}, the Internet Archive and the company's own site")
+    if "contact_email" in ids:
+        sent.append("nothing of the contact address but its domain (the address itself was not kept or sent)")
     if any(i["id"] == "registry_record" and i["status"] in ("verified", "not_verified") for i in items):
         sent.append("the company's name to 天眼查 with your own key")
     head = ("This check sent " + " and ".join(sent) + ". ") if sent else "This check sent the company's name and domain nowhere. "
@@ -86,6 +88,31 @@ def text_scan_items(message_text: str | None = None, posting_text: str | None = 
             else "没有出现外包、劳务派遣、驻场这类字样",
             source="OpenHire outsourcing word list (reports/108)", words=words))
     return out
+
+
+def contact_email_item(mail_domain: str, domain: str | None, domain_source: str | None) -> dict:
+    """Facts about the domain the other side's e-mail address is on. Never a verdict: a
+    small company can answer from a public mailbox; a scam can own a domain."""
+    src = "the address the user gave, read on this machine (only its domain is used)"
+    if checks.is_public_mail(mail_domain):
+        return _item("contact_email", "对方留的邮箱在哪个域名上", "not_verified",
+                     f"对方的邮箱在公共邮箱 {mail_domain} 上，不在任何公司自己的域名上；谁都能注册这种邮箱，"
+                     "所以这个邮箱说明不了对方是哪家公司。问对方要公司官网和用公司域名发的邮件，"
+                     "再把官网域名作为 domain 查一次",
+                     source=src, mail_domain=mail_domain, public_mailbox=True)
+    if domain_source == "contact_email" or not domain:
+        return _item("contact_email", "对方留的邮箱在哪个域名上", "not_applicable",
+                     f"对方的邮箱在 {mail_domain} 上，下面的域名几项查的就是这个域名（取自对方的邮箱）。"
+                     "这个域名是不是公司官网的域名，这一条说明不了；拿到官网地址后作为 domain 再查一次可以对上",
+                     source=src, mail_domain=mail_domain, public_mailbox=False)
+    if checks.same_domain(mail_domain, domain):
+        return _item("contact_email", "对方留的邮箱在哪个域名上", "verified",
+                     f"对方的邮箱在 {mail_domain} 上，与公司官网域名 {domain} 是同一个",
+                     source=src, mail_domain=mail_domain, public_mailbox=False)
+    return _item("contact_email", "对方留的邮箱在哪个域名上", "not_verified",
+                 f"对方的邮箱在 {mail_domain} 上，公司官网域名是 {domain}，两个不一样。把两个域名原样告诉用户；"
+                 f"要查邮箱那个域名，把 {mail_domain} 作为 domain 再查一次",
+                 source=src, mail_domain=mail_domain, website_domain=domain, public_mailbox=False)
 
 
 DATES_NOTE_ZH = ("这几个日期并排放在一起，只是日期，不是结论。域名比岗位或你的投递早不了多少天时，"
@@ -149,6 +176,8 @@ def build_checklist(
     org_events_fn: Callable[..., dict] | None = None,
     posting_dates: dict | None = None,
     applied_on: str | None = None,
+    contact_email_domain: str | None = None,
+    domain_source: str | None = None,
 ) -> dict:
     """Assemble the checklist. Network functions are injectable so tests stay hermetic;
     the defaults are looked up at call time so a monkeypatched module attribute is seen."""
@@ -192,6 +221,11 @@ def build_checklist(
                            source="OpenHire index"))
 
     ceased = any(i["id"] == "ceased_operations" for i in items)
+
+    # 1b. The address the other side wrote from (reports/174, item 7): which domain it is on.
+    # The full address is never echoed, kept or sent; only its domain is used.
+    if contact_email_domain:
+        items.append(contact_email_item(contact_email_domain, domain, domain_source))
 
     # 2. The employer's own domain: age, history, ICP record on its homepage.
     if ceased:
@@ -326,6 +360,7 @@ def build_checklist(
         "query": query,
         "company": name,
         "domain": domain,
+        "domain_source": domain_source if domain else None,
         "dates_side_by_side": dates_side_by_side(items, posting_dates, applied_on),
         "checks": items,
         "pending_user": pending,

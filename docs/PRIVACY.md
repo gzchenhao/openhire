@@ -56,6 +56,8 @@ refuses to install any snapshot whose user-state tables are non-empty.
   A registration date a registry gave is kept for one day in `domain_age.json` in your OpenHire
   folder on your own machine (domain, date, when it was asked), so a repeated check does not ask
   the registry again; the hosted endpoint keeps it in memory only and writes no file.
+  `check_employer` (v0.9.14) also takes the e-mail address the hirer wrote from (`contact_email`, never
+  yours): only its domain is used, looked up like a website; the address itself is neither kept nor sent.
 - `check_employer` (v0.8.4) also downloads the public OFAC sanctions lists (CSV files from
   treasury.gov) to your machine at most once a day and matches the company's name there; the
   name is not sent to any sanctions service.
