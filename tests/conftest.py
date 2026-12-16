@@ -63,3 +63,14 @@ def _workday_without_real_waits(monkeypatch):
 
     monkeypatch.setattr(workday, "_pause", _no_wait)
     yield
+
+
+@pytest.fixture(autouse=True)
+def _no_kept_domain_dates():
+    """check_employer keeps a registry's answer for a day (verify/checks.py). Tests each
+    start with nothing kept, in memory and in the session's temporary home folder."""
+    from openhire.verify import checks
+
+    checks.clear_domain_age_cache()
+    yield
+    checks.clear_domain_age_cache()

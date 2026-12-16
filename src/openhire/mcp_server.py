@@ -773,7 +773,7 @@ def _with_reset_note(out):
     annotations=ToolAnnotations(title="Check an employer", readOnlyHint=True,  destructiveHint=False, idempotentHint=True,  openWorldHint=True),
 )
 def check_employer(company: str | None = None, domain: str | None = None, posting_text: str | None = None, job_id: str | None = None,
-                   message_text: str | None = None) -> dict:
+                   message_text: str | None = None, applied_on: str | None = None) -> dict:
     """Facts about one employer, each with a source and a time. Never a score or a verdict.
 
     Use it when the user asks "is this company real / legit / what it says it is?" or is
@@ -833,6 +833,18 @@ def check_employer(company: str | None = None, domain: str | None = None, postin
     An `unavailable` item carries `reason`: `network` means this query could not reach the
     source (a restricted network, a timeout) and says nothing about the employer; say that
     rather than "no record". `no_record` / `http_status` mean the source answered.
+    On `domain_age`, `suffix_not_covered` means the domain has a country or territory suffix
+    whose registry RDAP may not serve, and `lookup_inconclusive` means no date was found
+    although the domain's homepage answered: neither says the domain is unregistered, so
+    never tell the user it is. A registration date the registry gave is kept for a day
+    (`from_kept_answer`), so a repeated check does not ask the registry again.
+
+    `dates_side_by_side` (present when at least two dates are known) lists the domain's
+    registration date, the site's first archive date, the posting's date (with `job_id`)
+    and the day the user applied (with `applied_on`), plus the days from the domain's
+    registration to each. Read the dates to the user as they are, in one sentence, and
+    stop there: a young domain is a reason for the user to ask the other side, not a
+    finding about the company.
 
     Privacy: this tool sends the company's name or domain to RDAP (a .hk domain goes to the
     .hk registry's whois server instead), the Internet Archive and the company's own site,
@@ -859,8 +871,10 @@ def check_employer(company: str | None = None, domain: str | None = None, postin
             Refused on the hosted endpoint (ERR_LOCAL_ONLY): a pasted chat can carry the
             user's personal data, which never goes through a server. Any text you pass also
             gets an `outsourcing_words` item: which outsourcing words appear, never a verdict.
+        applied_on: the day the user applied or was first contacted, YYYY-MM-DD, when they
+            say it. Used only to put that date next to the domain's registration date.
 
-    Returns: `checks[]` (id, label, status: verified | not_verified | unavailable |
+    Returns: `dates_side_by_side`, `checks[]` (id, label, status: verified | not_verified | unavailable |
     not_applicable | pending_user, note, source, checked_at, plus the item's own fields),
     `pending_user[]` with `how[]`, `summary`, `not_a_verdict`, `privacy`.
     """
@@ -878,7 +892,7 @@ def check_employer(company: str | None = None, domain: str | None = None, postin
                         "(https://openhire-vlny.onrender.com/check-company) with the user.",
                     )
                 return service.employer_check(s, company=company, domain=domain, posting_text=posting_text, job_id=job_id,
-                                              message_text=message_text)
+                                              message_text=message_text, applied_on=applied_on)
             except OpenHireError as e:
                 return e.as_dict()
 

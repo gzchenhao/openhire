@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import datetime as dt
 import ipaddress
+import json
+import os
 import re
 import socket
 from urllib.parse import urljoin, urlparse
@@ -316,9 +318,108 @@ def _domain_age_hk(domain: str) -> dict:
             "note": f"域名注册于 {registered}，{age} 天" + ("" if age >= MIN_DOMAIN_AGE_DAYS else f"，不足 {MIN_DOMAIN_AGE_DAYS} 天")}
 
 
+# A registration date does not change from one hour to the next, and a registry limits how
+# often one address may ask (HKIRC answered a bare code, CMM174, to repeated queries on
+# 2026-12-15). A date the registry gave is kept for a day: in this process, and on the
+# user's own machine in OPENHIRE_HOME/domain_age.json. The hosted endpoint keeps it in
+# memory only (it writes nothing about what was asked). Only an answer that carries a
+# date is kept; "no record" and "could not connect" are asked again every time.
+DOMAIN_AGE_KEPT_HOURS = 24
+_DOMAIN_AGE_MAX_KEPT = 500
+_DOMAIN_AGE_MEMORY: dict[str, dict] = {}
+
+
+def _domain_age_file():
+    return config.CLIENT_HOME / "domain_age.json"
+
+
+def _writes_domain_age_file() -> bool:
+    return os.environ.get("OPENHIRE_HOSTED") != "1"
+
+
+def clear_domain_age_cache() -> None:
+    _DOMAIN_AGE_MEMORY.clear()
+    try:
+        _domain_age_file().unlink()
+    except OSError:
+        pass
+
+
+def _kept_domain_age(domain: str) -> dict | None:
+    kept = _DOMAIN_AGE_MEMORY.get(domain)
+    if kept is None and _writes_domain_age_file():
+        try:
+            kept = json.loads(_domain_age_file().read_text(encoding="utf-8")).get(domain)
+        except (OSError, ValueError, AttributeError):
+            kept = None
+    try:
+        asked = dt.datetime.fromisoformat(kept["looked_up_at"])
+        registered = dt.date.fromisoformat(kept["registered"])
+    except (TypeError, KeyError, ValueError):
+        return None
+    if dt.datetime.now(dt.timezone.utc) - asked > dt.timedelta(hours=DOMAIN_AGE_KEPT_HOURS):
+        return None
+    out = _dated_answer(registered, kept.get("source"))
+    out["looked_up_at"] = kept["looked_up_at"]
+    out["from_kept_answer"] = True
+    return out
+
+
+def _keep_domain_age(domain: str, answer: dict) -> None:
+    row = {"registered": answer["registered"], "source": answer.get("source"),
+           "looked_up_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}
+    if len(_DOMAIN_AGE_MEMORY) >= _DOMAIN_AGE_MAX_KEPT:
+        _DOMAIN_AGE_MEMORY.clear()
+    _DOMAIN_AGE_MEMORY[domain] = row
+    if not _writes_domain_age_file():
+        return
+    path = _domain_age_file()
+    try:
+        try:
+            rows = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            rows = {}
+        if not isinstance(rows, dict) or len(rows) >= _DOMAIN_AGE_MAX_KEPT:
+            rows = {}
+        rows[domain] = row
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
+    except OSError:
+        pass  # a read-only home folder: the answer is still given, only not kept
+
+
+def _dated_answer(registered: dt.date, source: str | None = None) -> dict:
+    age = (dt.date.today() - registered).days
+    out = {"status": "verified" if age >= MIN_DOMAIN_AGE_DAYS else "not_verified",
+           "registered": registered.isoformat(), "age_days": age,
+           "note": f"域名注册于 {registered}，{age} 天" + ("" if age >= MIN_DOMAIN_AGE_DAYS else f"，不足 {MIN_DOMAIN_AGE_DAYS} 天")}
+    if source:
+        out["source"] = source
+    return out
+
+
+def is_country_suffix(domain: str | None) -> bool:
+    """A two-letter (country or territory) suffix. Many of their registries are not served
+    by RDAP, so rdap.org answers 404 for every name under them, registered or not."""
+    last = (domain or "").strip().lower().rstrip(".").rsplit(".", 1)[-1]
+    return len(last) == 2 and last.isalpha()
+
+
 def domain_age(domain: str) -> dict:
     """Registration date via RDAP (rdap.org bootstraps to the right registry); a .hk name
-    is asked of the .hk registry's whois, since .hk is not served by RDAP."""
+    is asked of the .hk registry's whois, since .hk is not served by RDAP. A date the
+    registry gave is kept for a day (see above), so asking twice is one query."""
+    key = (domain or "").strip().lower().rstrip(".")
+    kept = _kept_domain_age(key)
+    if kept is not None:
+        return kept
+    answer = _domain_age_asked(domain)
+    if answer.get("registered"):
+        _keep_domain_age(key, answer)
+    return answer
+
+
+def _domain_age_asked(domain: str) -> dict:
     if is_hk_domain(domain):
         return _domain_age_hk(domain.strip().lower().rstrip("."))
     r = _get(f"https://rdap.org/domain/{domain}")
@@ -327,6 +428,15 @@ def domain_age(domain: str) -> dict:
         # behind a restricted network reads "no record" as a mark against the employer.
         return {"status": "unavailable", "reason": "network",
                 "note": "本次没有连上 RDAP（网络不通或超时），说明的是这次查询的网络，不是这个域名；可以自己在 ICANN 查询页 https://lookup.icann.org 查注册日期"}
+    if r.status_code != 200 and is_country_suffix(domain) and not domain.lower().endswith(".cn"):
+        # Persona case 2026-12-15 (.hk, before it had its own lookup): "not registered or
+        # misspelled" was said of a live domain because its registry is not in RDAP. For a
+        # country suffix a 404 cannot tell "not registered" from "this suffix is not served".
+        suffix = "." + domain.lower().rstrip(".").rsplit(".", 1)[-1]
+        return {"status": "unavailable", "reason": "suffix_not_covered",
+                "note": (f"RDAP 没有答出这个域名（HTTP {r.status_code}）。不少国家和地区后缀的注册局不走 RDAP，"
+                         f"所以这一条分不出是域名没有注册，还是 {suffix} 这个后缀在 RDAP 里查不了；"
+                         f"这说明不了这个域名。注册日期可以到 {suffix} 的注册局网站查")}
     if r.status_code != 200:
         return {"status": "unavailable", "reason": "no_record",
                 "note": (f"RDAP 没有这个域名的注册记录（HTTP {r.status_code}"

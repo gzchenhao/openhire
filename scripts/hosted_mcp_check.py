@@ -187,7 +187,24 @@ def timings(base: str, timeout_s: float = 180.0) -> list[str]:
             lines.append(f"{url}: search_jobs ({label}): HTTP {status} after {took:.1f} s, body {_call.raw.get('search_jobs')!r}")
         else:
             lines.append(f"{url}: search_jobs ({label}) answered in {took:.1f} s, {_find(payload, 'matched')} postings match")
+    lines.append(hk_registry_line(url, timeout_s))
     return lines
+
+
+def hk_registry_line(url: str, timeout_s: float = 180.0) -> str:
+    """Can the host reach the .hk registry's whois (port 43)? One check_employer call on the
+    registry's own domain; the line says what the domain_age item answered (reports/174).
+    Evidence for the log, never a reason to fail."""
+    try:
+        status, payload = _call(url, 30, "check_employer", {"domain": "hkirc.hk"}, timeout_s)
+    except (TimeoutError, urllib.error.URLError, OSError) as e:
+        return f"{url}: check_employer (hkirc.hk): no answer ({type(e).__name__})"
+    checks = _find(payload, "checks") if payload is not None else None
+    item = next((c for c in checks or [] if isinstance(c, dict) and c.get("id") == "domain_age"), None)
+    if status != 200 or item is None:
+        return f"{url}: check_employer (hkirc.hk): HTTP {status}, no domain_age item"
+    return (f"{url}: check_employer (hkirc.hk) domain_age: status {item.get('status')}, reason {item.get('reason')}, "
+            f"registered {item.get('registered')}, source {item.get('source')}")
 
 
 def wait_ready(base: str, timeout_s: float = 240.0) -> None:

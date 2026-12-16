@@ -751,6 +751,7 @@ def check_company(
     jd: typer.FileText = typer.Option(None, "--jd", help="A file with the posting text, for the red-flag check."),
     job: str = typer.Option(None, "--job", help="A job id from search: the employer and the posting text come from the index."),
     message: typer.FileText = typer.Option(None, "--message", help="A file with what the other side sent you (chat, private message): scanned here for scam lures and outsourcing words, not kept."),
+    applied_on: str = typer.Option(None, "--applied-on", help="The day you applied, YYYY-MM-DD: put next to the domain's registration date."),
     offline: bool = typer.Option(False, "--offline", help="Skip the network checks."),
     as_json: bool = typer.Option(False, "--json", help="Print the raw result as JSON (for scripts/run_local_tasks.py)."),
 ) -> None:
@@ -766,7 +767,7 @@ def check_company(
     with session_scope() as s:
         try:
             res = service.employer_check(s, company=company, domain=domain, posting_text=text, run_network=not offline,
-                                         job_id=job, message_text=msg)
+                                         job_id=job, message_text=msg, applied_on=applied_on)
         except OpenHireError as e:
             if as_json:
                 print(_json.dumps(e.as_dict(), ensure_ascii=False))
@@ -780,6 +781,10 @@ def check_company(
     mark = {"verified": "✓", "not_verified": "✗", "unavailable": "?", "not_applicable": "-", "pending_user": "…"}
     for item in res["checks"]:
         console.out(f"  {mark.get(item['status'], '?')} {item['label']}：{item['note']}  [{item['source']}]")
+    side = res.get("dates_side_by_side")
+    if side:
+        console.out("  日期并排：" + "；".join(f"{r['zh']} {r['date']}" for r in side["rows"]))
+        console.note(side["zh"])
     for p in res.get("pending_user", []):
         console.note(f"待你补查：{p['label']}。{p['why_pending']}")
         for how in p["how"]:

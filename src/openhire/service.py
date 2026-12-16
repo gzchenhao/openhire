@@ -3387,6 +3387,7 @@ def employer_check(
     now: dt.datetime | None = None,
     job_id: str | None = None,
     message_text: str | None = None,
+    applied_on: str | None = None,
 ) -> dict:
     """Facts about one employer with sources and times. Never a score, never a verdict.
 
@@ -3406,10 +3407,18 @@ def employer_check(
 
     posting_source = "user" if posting_text else None
     job_company = None
+    posting_dates = None
+    if applied_on is not None:
+        try:
+            applied_on = dt.date.fromisoformat(str(applied_on).strip()[:10]).isoformat()
+        except ValueError:
+            raise OpenHireError("ERR_BAD_QUERY", "applied_on is a date written YYYY-MM-DD, e.g. 2026-12-03.")
     if job_id:
         job = session.get(Job, job_id)
         if job is None:
             raise OpenHireError("ERR_JOB_NOT_FOUND", f"No job with id '{job_id}'.")
+        posting_dates = {"posted": job.posted_at.date().isoformat() if job.posted_at else None,
+                         "first_seen": job.first_seen_at.date().isoformat() if job.first_seen_at else None}
         job_company = session.get(Company, job.company_id)
         company = company or job.company_id
         if posting_text is None:
@@ -3458,6 +3467,7 @@ def employer_check(
     return build_checklist(
         query=query, index_facts=index_facts, known_not_indexed=known,
         domain=resolved_domain, posting_text=posting_text, message_text=message_text, run_network=run_network,
+        posting_dates=posting_dates, applied_on=applied_on,
     )
 
 

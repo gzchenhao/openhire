@@ -88,6 +88,50 @@ def text_scan_items(message_text: str | None = None, posting_text: str | None = 
     return out
 
 
+DATES_NOTE_ZH = ("这几个日期并排放在一起，只是日期，不是结论。域名比岗位或你的投递早不了多少天时，"
+                 "把这两个日期原样告诉用户，由他去问对方，不要替他下判断。")
+DATES_NOTE_EN = ("These dates are put side by side as dates, not as a conclusion. When the domain is only days "
+                 "older than the posting or the application, say the two dates as they are and let the user ask "
+                 "the other side; do not judge for them.")
+
+
+def dates_side_by_side(items: list[dict], posting_dates: dict | None = None, applied_on: str | None = None) -> dict | None:
+    """The dates this check holds, in one place: when the domain was registered, when its
+    site was first archived, when the posting went up, when the user applied. A seeker who
+    met a 12-day-old domain (2026-12-15) had each date in a different item and no one line
+    that put them next to each other. Facts only; None when fewer than two dates are known."""
+    by = {i["id"]: i for i in items}
+    rows = []
+
+    def add(what, zh, en, date, source):
+        if date:
+            rows.append({"what": what, "zh": zh, "en": en, "date": str(date)[:10], "source": source})
+
+    add("domain_registered", "域名注册", "domain registered",
+        (by.get("domain_age") or {}).get("registered"), (by.get("domain_age") or {}).get("source"))
+    add("site_first_archived", "网站最早的存档", "site first archived",
+        (by.get("site_history") or {}).get("first_capture"), "Internet Archive Wayback Machine")
+    p = posting_dates or {}
+    if p.get("posted"):
+        add("posting_published", "岗位发布（雇主系统的日期）", "posting published (the employer system's date)",
+            p["posted"], "OpenHire index (the employer's own system)")
+    elif p.get("first_seen"):
+        add("posting_first_seen", "岗位第一次被我们读到（雇主系统不给发布日）",
+            "posting first read by this index (the employer's system gives no date)",
+            p["first_seen"], "OpenHire index")
+    add("you_applied", "你投递的日子（你自己说的）", "the day you applied (as you said)", applied_on, "the user")
+    if len(rows) < 2:
+        return None
+    out = {"rows": rows, "zh": DATES_NOTE_ZH, "en": DATES_NOTE_EN}
+    reg = next((r["date"] for r in rows if r["what"] == "domain_registered"), None)
+    if reg:
+        start = dt.date.fromisoformat(reg)
+        for r in rows:
+            if r["what"] in ("posting_published", "posting_first_seen", "you_applied"):
+                out.setdefault("days_after_domain_registration", {})[r["what"]] = (dt.date.fromisoformat(r["date"]) - start).days
+    return out
+
+
 def build_checklist(
     *,
     query: dict,
@@ -103,6 +147,8 @@ def build_checklist(
     register_fn: Callable[[str], dict] | None = None,
     sanctions_fn: Callable[..., dict] | None = None,
     org_events_fn: Callable[..., dict] | None = None,
+    posting_dates: dict | None = None,
+    applied_on: str | None = None,
 ) -> dict:
     """Assemble the checklist. Network functions are injectable so tests stay hermetic;
     the defaults are looked up at call time so a monkeypatched module attribute is seen."""
@@ -164,14 +210,24 @@ def build_checklist(
         # `reason` tells "we could not reach the source" (network) apart from "the source
         # answered and has no record"; the first says nothing about the employer.
         age = domain_age_fn(domain)
+        hist = wayback_fn(domain)
+        home = homepage_fn(domain, None, name)
+        if (age.get("reason") == "no_record" and not domain.lower().endswith(".cn")
+                and home.get("reason") != "network"):
+            # The homepage answered, so the name resolves and is in use: the line above it
+            # must not say "not registered" (2026-12-15: said of a live .hk domain). Two
+            # items of one answer may not contradict each other.
+            age = {**age, "reason": "lookup_inconclusive",
+                   "note": "注册日期这次没有查到（来源答复里没有这个域名的记录），但这个域名的首页这次有应答，"
+                           "说明域名在用；所以这一条不说明域名没有注册，只说明注册日期没查到。"
+                           "可以自己在 ICANN 查询页 https://lookup.icann.org 或这个后缀的注册局网站查"}
         items.append(_item("domain_age", "域名注册日期", age.get("status", "unavailable"), age.get("note", ""),
                            source=age.get("source") or "RDAP (the registry's own record)", domain=domain,
-                           registered=age.get("registered"), age_days=age.get("age_days"), reason=age.get("reason")))
-        hist = wayback_fn(domain)
+                           registered=age.get("registered"), age_days=age.get("age_days"), reason=age.get("reason"),
+                           from_kept_answer=age.get("from_kept_answer"), looked_up_at=age.get("looked_up_at")))
         items.append(_item("site_history", "网站历史", hist.get("status", "unavailable"), hist.get("note", ""),
                            source="Internet Archive Wayback Machine", first_capture=hist.get("first_capture"),
                            reason=hist.get("reason")))
-        home = homepage_fn(domain, None, name)
         if (age.get("reason") == "no_record" and not domain.lower().endswith(".cn")
                 and home.get("reason") == "network"):
             # RDAP has no registration for this name, so an unreachable homepage is what that
@@ -270,6 +326,7 @@ def build_checklist(
         "query": query,
         "company": name,
         "domain": domain,
+        "dates_side_by_side": dates_side_by_side(items, posting_dates, applied_on),
         "checks": items,
         "pending_user": pending,
         "summary": {

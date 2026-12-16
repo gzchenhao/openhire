@@ -14,12 +14,13 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import json
 
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from openhire import mcp_server, service
+from openhire import config, mcp_server, service
 from openhire.db.models import Base, Company, Job
 from openhire.errors import OpenHireError
 from openhire.verify import checks, employer_check, org_events, sanctions, tianyancha
@@ -278,7 +279,7 @@ def test_tool_is_registered_read_only_open_world_and_says_it_is_not_a_verdict():
     assert "use it to fill `registry_record` directly instead of sending the user off to apply for a key" in doc
     assert "WorkBuddy" in doc
     assert EM_DASH not in doc and EM_DASH not in employer_check.NOT_A_VERDICT
-    assert set(t.inputSchema["properties"]) == {"company", "domain", "posting_text", "job_id", "message_text"}
+    assert set(t.inputSchema["properties"]) == {"company", "domain", "posting_text", "job_id", "message_text", "applied_on"}
     assert "job_id" in doc and "reason" in doc
 
 
@@ -475,3 +476,117 @@ def test_unreachable_homepage_after_the_hk_registry_says_not_registered(session,
     monkeypatch.setattr(checks, "homepage_check", lambda d, icp=None, name=None: {"status": "unavailable", "reason": "network", "note": "说明的是这次查询的网络，不是这个站"})
     home = {i["id"]: i for i in _run(session, domain="nobody-robotics.hk")["checks"]}["icp_on_homepage"]
     assert home["reason"] == "no_registration" and ".hk 注册局" in home["note"] and "RDAP" not in home["note"]
+
+
+# --- from a seeker's own case (2026-12-15, reports/174) --------------------------------------
+
+class _Reply:
+    def __init__(self, status_code=200, payload=None, text=""):
+        self.status_code, self._payload, self.text = status_code, payload, text
+
+    def json(self):
+        return self._payload
+
+
+def test_a_country_suffix_rdap_does_not_serve_is_not_called_unregistered(monkeypatch):
+    """rdap.org answers 404 for every name under a registry it does not serve. That was
+    read out as 'usually not registered or misspelled' for a live domain."""
+    monkeypatch.setattr(checks, "_get", lambda url, timeout=None: _Reply(404))
+    out = REAL_DOMAIN_AGE("some-employer.com.sg")
+    assert out["status"] == "unavailable" and out["reason"] == "suffix_not_covered"
+    assert "说明不了这个域名" in out["note"] and ".sg" in out["note"]
+    assert "拼错" not in out["note"] and "没有注册或" not in out["note"]
+    # A generic suffix is served by RDAP: there a 404 still means no record.
+    assert REAL_DOMAIN_AGE("nobody-robotics.com")["reason"] == "no_record"
+    # .cn keeps its own sentence.
+    assert ".cn 域名常见" in REAL_DOMAIN_AGE("nobody-robotics.cn")["note"]
+
+
+def test_a_homepage_that_answered_never_sits_under_not_registered(session, monkeypatch):
+    """Two items of one answer may not contradict each other: the homepage was read, so the
+    domain is in use, whatever the registration lookup failed to find."""
+    monkeypatch.setattr(checks, "domain_age", lambda d: {
+        "status": "unavailable", "reason": "no_record",
+        "note": "RDAP 没有这个域名的注册记录（HTTP 404；通用后缀查不到通常说明域名没有注册或拼错了，先核对拼写）"})
+    by = {i["id"]: i for i in _run(session, domain="live-employer.com")["checks"]}
+    assert by["icp_on_homepage"]["status"] == "verified"
+    age = by["domain_age"]
+    assert age["status"] == "unavailable" and age["reason"] == "lookup_inconclusive"
+    assert "域名在用" in age["note"] and "拼错" not in age["note"] and "不说明域名没有注册" in age["note"]
+    # The homepage did not answer either: the earlier pairing (no_registration) still holds.
+    monkeypatch.setattr(checks, "homepage_check", lambda d, icp=None, name=None: {"status": "unavailable", "reason": "network", "note": "x"})
+    by = {i["id"]: i for i in _run(session, domain="nobody-robotics.com")["checks"]}
+    assert by["domain_age"]["reason"] == "no_record" and by["icp_on_homepage"]["reason"] == "no_registration"
+
+
+def test_a_registration_date_is_asked_of_the_registry_once_a_day(monkeypatch, tmp_path):
+    """HKIRC limits how often one address may ask; a date does not change within a day."""
+    monkeypatch.setattr(config, "CLIENT_HOME", tmp_path)
+    monkeypatch.delenv("OPENHIRE_HOSTED", raising=False)
+    asked = []
+    monkeypatch.setattr(checks, "_whois_hk", lambda d, timeout=None: asked.append(d) or HKIRC_REPLY)
+    first = REAL_DOMAIN_AGE("futurevision.hk")
+    again = REAL_DOMAIN_AGE("FutureVision.hk.")
+    assert asked == ["futurevision.hk"]
+    assert again["registered"] == first["registered"] == "2026-11-27" and again["age_days"] == first["age_days"]
+    assert again["from_kept_answer"] is True and again["source"] == checks.HKIRC_SOURCE and "from_kept_answer" not in first
+    kept = json.loads((tmp_path / "domain_age.json").read_text(encoding="utf-8"))
+    assert set(kept) == {"futurevision.hk"} and set(kept["futurevision.hk"]) == {"registered", "source", "looked_up_at"}
+    # A new process reads the file; a day later the registry is asked again.
+    checks._DOMAIN_AGE_MEMORY.clear()
+    assert REAL_DOMAIN_AGE("futurevision.hk")["from_kept_answer"] is True and len(asked) == 1
+    old = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=25)).isoformat(timespec="seconds")
+    kept["futurevision.hk"]["looked_up_at"] = old
+    (tmp_path / "domain_age.json").write_text(json.dumps(kept), encoding="utf-8")
+    checks._DOMAIN_AGE_MEMORY.clear()
+    assert "from_kept_answer" not in REAL_DOMAIN_AGE("futurevision.hk") and len(asked) == 2
+
+
+def test_only_an_answer_with_a_date_is_kept_and_the_hosted_endpoint_writes_no_file(monkeypatch, tmp_path):
+    monkeypatch.setattr(config, "CLIENT_HOME", tmp_path)
+    monkeypatch.delenv("OPENHIRE_HOSTED", raising=False)
+    calls = []
+    monkeypatch.setattr(checks, "_get", lambda url, timeout=None: calls.append(url) or None)
+    assert REAL_DOMAIN_AGE("example.com")["reason"] == "network"
+    assert REAL_DOMAIN_AGE("example.com")["reason"] == "network"
+    assert len(calls) == 2 and not (tmp_path / "domain_age.json").exists()
+    monkeypatch.setattr(checks, "_get", lambda url, timeout=None: calls.append(url) or _Reply(404))
+    REAL_DOMAIN_AGE("nobody-robotics.com"); REAL_DOMAIN_AGE("nobody-robotics.com")
+    assert len(calls) == 4 and not (tmp_path / "domain_age.json").exists()
+
+    monkeypatch.setenv("OPENHIRE_HOSTED", "1")
+    rdap = _Reply(200, {"events": [{"eventAction": "registration", "eventDate": "2015-06-01T00:00:00Z"}]})
+    monkeypatch.setattr(checks, "_get", lambda url, timeout=None: calls.append(url) or rdap)
+    assert REAL_DOMAIN_AGE("unitree.com")["registered"] == "2015-06-01"
+    assert REAL_DOMAIN_AGE("unitree.com")["from_kept_answer"] is True and len(calls) == 5
+    assert not (tmp_path / "domain_age.json").exists()
+
+
+def test_dates_are_put_side_by_side_without_a_conclusion(session, monkeypatch):
+    """The case: a domain registered 12 days before the seeker applied. Each date sat in a
+    different item; nothing put them next to each other."""
+    monkeypatch.setattr(checks, "domain_age", lambda d: {"status": "not_verified", "registered": "2026-11-27", "age_days": 18,
+                                                         "note": "域名注册于 2026-11-27，18 天，不足 180 天", "source": checks.HKIRC_SOURCE})
+    monkeypatch.setattr(checks, "wayback_first_capture", lambda d: {"status": "unavailable", "reason": "no_record", "note": "没有存档"})
+    res = _run(session, company="某招聘方", domain="futurevision.hk", applied_on="2026-12-09")
+    side = res["dates_side_by_side"]
+    assert [(r["what"], r["date"]) for r in side["rows"]] == [("domain_registered", "2026-11-27"), ("you_applied", "2026-12-09")]
+    assert side["days_after_domain_registration"] == {"you_applied": 12}
+    for text in (side["zh"], side["en"]):
+        assert EM_DASH not in text
+    assert "不是结论" in side["zh"] and "not as a conclusion" in side["en"]
+    for word in ("骗", "假", "scam", "fake", "可疑", "suspicious"):
+        assert word not in side["zh"] and word not in side["en"]
+
+    # With a job_id the posting's own date joins; without the employer's date, the day we first read it.
+    monkeypatch.setattr(checks, "domain_age", lambda d: {"status": "verified", "registered": "2018-03-01", "age_days": 3000, "note": "x"})
+    rows = _run(session, job_id="minieye:0", domain="minieye.cc")["dates_side_by_side"]["rows"]
+    assert ("posting_published", (NOW - dt.timedelta(days=10)).date().isoformat()) in [(r["what"], r["date"]) for r in rows]
+    rows = _run(session, job_id="lixiang:1")["dates_side_by_side"]["rows"]
+    assert "posting_first_seen" in [r["what"] for r in rows] and "posting_published" not in [r["what"] for r in rows]
+    # One date alone is not a comparison.
+    assert _run(session, company="minieye")["dates_side_by_side"] is None
+    out = service.employer_check  # a date that is not a date is refused, not guessed
+    with pytest.raises(OpenHireError) as e:
+        out(session, now=NOW, company="minieye", applied_on="上周三")
+    assert e.value.code == "ERR_BAD_QUERY"
