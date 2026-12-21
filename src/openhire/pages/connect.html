@@ -414,11 +414,12 @@ My résumé stays on my machine; never send it to any server. I apply by clickin
     var b=ev.target.closest?ev.target.closest("button"):null;
     if(b&&b.getAttribute("data-client")){pick(b.getAttribute("data-client"));}
   });}
-  // One anonymous count per successful copy: which assistant's block, nothing else (no
+  // One anonymous count per successful copy: which assistant's block (a shared block counts
+  // for the assistant picked above), nothing else (no
   // address, no cookie, no time finer than the day). docs/PRIVACY.md section 3.
   function count(pre){
     try{
-      var sec=pre.closest("[data-client]");var k=sec?sec.getAttribute("data-client"):"other";
+      var sec=pre.closest("[data-client]");var k=sec?sec.getAttribute("data-client"):(html.getAttribute("data-picked")||"other");
       if(navigator.sendBeacon){navigator.sendBeacon("https://openhire-vlny.onrender.com/c/copy?k="+encodeURIComponent(k));}
     }catch(e){}
   }

@@ -33,3 +33,11 @@ def test_the_page_sends_nothing_but_the_assistant_name():
 def test_privacy_notice_says_so():
     text = (ROOT / "docs" / "PRIVACY.md").read_text(encoding="utf-8")
     assert "One anonymous counter" in text and "/c/counts" in text
+
+
+def test_shared_blocks_count_for_the_picked_assistant():
+    # The ask blocks sit outside every per-assistant block, so they used to count as "other"
+    # whichever assistant was picked (local check 2026-12-21, local-inbox 69).
+    page = (ROOT / "docs" / "connect.html").read_text(encoding="utf-8")
+    assert 'html.getAttribute("data-picked")||"other"' in page
+    assert page == (ROOT / "src" / "openhire" / "pages" / "connect.html").read_text(encoding="utf-8")
