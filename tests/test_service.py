@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine, select
@@ -257,6 +258,19 @@ def test_apply_requires_authorization(session):
     with pytest.raises(OpenHireError) as e:
         service.apply(session, "acme:1", "#a3f9", False, now=NOW)
     assert e.value.code == "ERR_NOT_AUTHORIZED"
+    assert "Ask them" in e.value.message  # not an invitation to flip the flag and retry
+
+
+def test_the_assistant_is_told_to_ask_before_authorizing():
+    """Issue 6: the assistant sets `authorized` itself, so every text it reads has to say
+    that the yes is the user's."""
+    from openhire import mcp_server, prompts
+
+    said = " ".join((mcp_server.mcp._tool_manager.get_tool("authorize_application").description or "").split())
+    assert "only after the user has said yes to this job" in said and "ask them first" in said
+    assert "ask the user about that one posting first" in mcp_server.mcp.instructions
+    source = Path(prompts.__file__).read_text(encoding="utf-8")
+    assert "先问我这一个岗位" in source and "ask me about that posting first" in source
 
 
 def test_apply_unknown_job(session):

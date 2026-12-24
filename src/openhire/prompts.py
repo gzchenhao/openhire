@@ -370,7 +370,7 @@ def job_checklist(
             "2. 搜岗位：用 search_jobs 搜在架岗位（级别传 seniority），先给 5 条，每条带公司、地点、薪资、为什么匹配、投递前要确认什么（check_before_apply）、投递链接，日期用 dates_in_words 的原句；搜不到的公司用 list_portals 给我它们自己的招聘页。" + LENGTH_ZH,
             "3. 查公司：我挑中哪家，用 check_employer 查一遍；结果里 pending_user 的项，把官方网址原样给我，我自己去查（工商登记：国家企业信用信息公示系统、爱企查、天眼查自己的免费服务；香港公司：公司註冊處）。",
             "4. 反诈骗三步：① 要我先交钱、先出境面试、先交护照、包机票高薪的，先停下来查；② 投递链接必须在雇主自己的域名或招聘系统上，别的一律不点；③ 拿不准的电话、网址、收款账户，大陆用国家反诈中心 App 或 12321 举报平台，香港用防騙視伏器。",
-            "5. 投递：我自己点投递链接去投，你不替我投，也不碰我的简历。要记录就用 authorize_application 记一条授权。",
+            "5. 投递：我自己点投递链接去投，你不替我投，也不碰我的简历。要记录就先问我这一个岗位，我说好了，再用 authorize_application 记一条授权。",
             "6. 盯岗：用 watch_intent 把这个意向设成雷达。" + FINGERPRINT_ZH,
             "7. 面试与 offer：合同、社保、试用期按人社部 12333 热线的口径核对；公司有法院记录可在中国裁判文书网查。",
             PRIVACY_ZH,
@@ -388,7 +388,7 @@ def job_checklist(
         "a passport; apply only through the employer's own domain or ATS; report doubtful phone numbers, sites or "
         "accounts to the local anti-fraud service (Hong Kong: Scameter).",
         "5. Apply: I click the apply link myself; you never submit for me and never touch my résumé. "
-        "authorize_application only records my authorization.",
+        "authorize_application only records my authorization: ask me about that posting first, and call it only after I say yes.",
         "6. Radar: watch_intent on the same filters. " + FINGERPRINT_EN,
         "7. Offer: check the contract, social insurance and probation terms against the local labour authority's guidance.",
         PRIVACY_EN,

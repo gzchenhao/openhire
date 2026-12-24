@@ -3101,7 +3101,8 @@ def apply(
     if authorized is not True:
         raise OpenHireError(
             "ERR_NOT_AUTHORIZED",
-            "apply requires explicit per-job authorization (authorized=true).",
+            "Nothing was recorded: this needs the user's own yes to this posting. Ask them, and pass "
+            "authorized=true only after they agree.",
         )
 
     job = session.get(Job, job_id)

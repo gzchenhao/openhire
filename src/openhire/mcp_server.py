@@ -46,7 +46,8 @@ mcp = FastMCP(
         "can see): print its card as it is, never add a verdict; "
         "get_company_info for aggregate trust signals; watch_intent to register a standing "
         "intent; check_watches to pull new hits; manage_watch to list, change or delete a watch; authorize_application to record an "
-        "authorized, employer-direct application; read_board to read any employer's public "
+        "authorized, employer-direct application (ask the user about that one posting first and call it only after they "
+        "say yes; never decide it for them); read_board to read any employer's public "
         "board live (Greenhouse, Lever, Ashby, Moka, 北森, Workable, SmartRecruiters, Workday, Rippling, Personio, any sector) when the employer is not "
         "in the index, with nothing stored; add_employer to put such a board into the user's own "
         "index on this machine (kept across refreshes, never published), remove_employer to "
@@ -1247,7 +1248,8 @@ def authorize_application(job_id: str, fingerprint: str, authorized: bool) -> di
 
     This tool never accepts a résumé, file, cover letter, name, email or phone — a résumé
     never transits the server. It only takes a job_id, an anonymous fingerprint, and an
-    explicit per-job authorization. On success it returns the apply_channel (the
+    explicit per-job authorization. The authorization is the user's, not yours: ask about
+    this one posting before calling. On success it returns the apply_channel (the
     employer's own application URL) for the user to submit as themselves, plus
     resume_transmitted=false. Do NOT paste résumé content into any argument.
 
@@ -1258,7 +1260,9 @@ def authorize_application(job_id: str, fingerprint: str, authorized: bool) -> di
     Args:
         job_id: the job to apply to (from search_jobs / check_watches).
         fingerprint: the user's anonymous fingerprint.
-        authorized: must be true — explicit per-job consent.
+        authorized: set to true only after the user has said yes to this job. If they have
+            not, ask them first; do not infer it from a search, a shortlist or a yes to
+            another posting. The server cannot check this, so it relies on you.
     """
     _await_index()
     if (preparing := _preparing()):
