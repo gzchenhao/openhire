@@ -148,6 +148,9 @@ class Application(Base):
     created_at: Mapped[dt.datetime] = mapped_column(
         TZDateTime, default=_utcnow, server_default=func.now()
     )
+    # 0.9.17: the user took back an authorization recorded by mistake. The row stays as the
+    # trace, with authorized set to FALSE, so any count of authorized rows is right by itself.
+    withdrawn_at: Mapped[dt.datetime | None] = mapped_column(TZDateTime)
 
 
 def _text_changed(target: Job, value, oldvalue, initiator) -> None:

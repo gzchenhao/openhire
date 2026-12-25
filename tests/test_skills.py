@@ -19,7 +19,7 @@ _spec.loader.exec_module(build_skills)
 
 # Backticked snake_case words in the skills that are not tools: parameters and result fields.
 NOT_TOOLS = {
-    "job_id", "watch_id", "ats_job_id", "add_job_ids", "posted_within_days", "role_family", "title_exclude", "entry_level",
+    "job_id", "watch_id", "ats_job_id", "add_job_ids", "withdraw_job_ids", "posted_within_days", "role_family", "title_exclude", "entry_level",
     "years_min", "years_max", "what_happens_next", "check_before_apply", "dates_in_words", "hosted_reset_note",
     "description_next_offset", "visa_quote", "pending_user",
 }

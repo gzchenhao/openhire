@@ -82,3 +82,25 @@ def test_a_real_query_against_the_migrated_snapshot_does_not_raise(old_db):
         rows = list(s.execute(select(Company).where(Company.id.in_(["mongodb"]))).scalars())
     assert [c.id for c in rows] == ["mongodb"]
     assert rows[0].response_sla_days is None
+
+
+def test_a_users_own_application_records_survive_the_withdrawn_column(old_db):
+    """0.9.17 adds applications.withdrawn_at, a table that lives on the user's machine with
+    their records in it: an index written by 0.9.16 opens, keeps them, and can withdraw one."""
+    con = sqlite3.connect(old_db)
+    con.execute("CREATE TABLE applications (receipt_id TEXT NOT NULL PRIMARY KEY, job_id TEXT NOT NULL, "
+                "fingerprint TEXT NOT NULL, authorized BOOLEAN NOT NULL, delivered_via TEXT NOT NULL, "
+                "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)")
+    con.execute("INSERT INTO applications VALUES "
+                "('r_old1', 'mongodb:1', '#mine-k2p7x8q1', 1, 'employer_site', '2026-12-01 00:00:00.000000')")
+    con.commit()
+    con.close()
+
+    session_mod.init_db()
+
+    from openhire import service
+
+    with session_mod.session_scope() as s:
+        out = service.check_applications(s, "#mine-k2p7x8q1", withdraw_job_ids=["mongodb:1"])
+        assert out["withdrawn_now"] == ["mongodb:1"]
+        assert out["withdrawn"][0]["receipt_id"] == "r_old1" and out["withdrawn"][0]["authorized_on"] == "2026-12-01"

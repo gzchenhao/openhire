@@ -1198,6 +1198,7 @@ def check_applications(
     fingerprint: str,
     add_job_ids: list[str] | None = None,
     remove_job_ids: list[str] | None = None,
+    withdraw_job_ids: list[str] | None = None,
 ) -> dict:
     """An answer to "I applied and heard nothing: are they even still hiring?".
 
@@ -1219,6 +1220,11 @@ def check_applications(
         fingerprint: the user's anonymous fingerprint (the same one their watches use).
         add_job_ids: job_ids (from search_jobs) the user says they applied to.
         remove_job_ids: job_ids to stop following.
+        withdraw_job_ids: job_ids whose authorization (authorize_application) was recorded by
+            mistake. Pass one only after the user has said to take it back; a closed posting or
+            a change of mind about following it is not that. The record is marked withdrawn, not
+            deleted (listed under `withdrawn`), and it does not recall an application the user
+            already sent on the employer's site.
 
     On the hosted endpoint (results carry `hosted_reset_note`) these records are deleted at every
     redeploy of the host; relay that note once, and keep the user's conditions so they can redo it.
@@ -1228,7 +1234,8 @@ def check_applications(
         return {"fingerprint": fingerprint, "applications": None, **preparing}
     with session_scope() as s:
         try:
-            return _with_reset_note(service.check_applications(s, fingerprint, add_job_ids, remove_job_ids))
+            return _with_reset_note(service.check_applications(s, fingerprint, add_job_ids, remove_job_ids,
+                                                               withdraw_job_ids))
         except OpenHireError as e:
             return e.as_dict()
 
@@ -1241,7 +1248,8 @@ def authorize_application(job_id: str, fingerprint: str, authorized: bool) -> di
     """Record an authorized, employer-direct application. REFUSES résumés.
 
     Idempotent: the same fingerprint authorizing the same job again gets the original
-    receipt back (`already_authorized: true`); no second record is written.
+    receipt back (`already_authorized: true`); no second record is written. One recorded by
+    mistake is taken back with check_applications (`withdraw_job_ids`).
 
     (Formerly `apply` — renamed to make explicit that this only records the user's
     authorization to apply as themselves; it never submits anything on their behalf.)

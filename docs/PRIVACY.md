@@ -106,7 +106,9 @@ refuses to install any snapshot whose user-state tables are non-empty.
 
 `authorize_application` only **records** that you authorized an application and returns the
 employer's own application URL. You apply as yourself, on the employer's site. OpenHire never
-submits anything on your behalf and never receives what you submit there.
+submits anything on your behalf and never receives what you submit there. If an authorization
+was recorded by mistake, tell your assistant to withdraw it (`check_applications`,
+`withdraw_job_ids`): it stops counting, and the record stays, marked withdrawn, with its date.
 
 ## 5. Retention and deletion
 

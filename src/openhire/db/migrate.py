@@ -45,6 +45,11 @@ _COMPANY_COLUMNS = {
     "board_since": ("TIMESTAMP", "TIMESTAMPTZ"),
 }
 
+# 0.9.17: when the user took back an authorization recorded by mistake.
+_APPLICATION_COLUMNS = {
+    "withdrawn_at": ("TIMESTAMP", "TIMESTAMPTZ"),
+}
+
 
 # 0.9.8: the two indexes every read goes through. The `jobs` table had none but its primary
 # key, and the description is the fourth column of each row, so SQLite had to walk every row's
@@ -156,12 +161,13 @@ def add_missing_columns() -> list[str]:
                 )
             )
 
-    existing_c = {c["name"] for c in inspect(engine).get_columns("companies")}
-    with engine.begin() as conn:
-        for name, (sqlite_t, pg_t) in _COMPANY_COLUMNS.items():
-            if name in existing_c:
-                continue
-            col_type = pg_t if dialect == "postgresql" else sqlite_t
-            conn.execute(text(f"ALTER TABLE companies ADD COLUMN {name} {col_type}"))
-            added.append(f"companies.{name}")
+    for table, columns in (("companies", _COMPANY_COLUMNS), ("applications", _APPLICATION_COLUMNS)):
+        have = {c["name"] for c in inspect(engine).get_columns(table)}
+        with engine.begin() as conn:
+            for name, (sqlite_t, pg_t) in columns.items():
+                if name in have:
+                    continue
+                col_type = pg_t if dialect == "postgresql" else sqlite_t
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {col_type}"))
+                added.append(f"{table}.{name}")
     return added

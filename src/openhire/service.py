@@ -3876,6 +3876,8 @@ def read_board(
 # waiting. A tracked posting is an Application row with authorized=False and
 # delivered_via=TRACKED_VIA: the user applied somewhere themselves and asks us to follow
 # the posting, which is not an authorization and is never counted as one.
+# A withdrawn authorization (0.9.17) is a row with authorized=False and withdrawn_at set: it
+# is no longer followed or counted, authorizing again writes a new receipt, and the row stays.
 TRACKED_VIA = "user_tracked"
 MAX_TRACKED = 200
 
@@ -3885,6 +3887,7 @@ def check_applications(
     fingerprint: str,
     add_job_ids: list[str] | None = None,
     remove_job_ids: list[str] | None = None,
+    withdraw_job_ids: list[str] | None = None,
     now: dt.datetime | None = None,
 ) -> dict:
     """The status of every posting this fingerprint applied to or asked to follow, read
@@ -3893,18 +3896,19 @@ def check_applications(
     and a closed one may have been filled or withdrawn; we cannot see which."""
     now = _now(now)
     _assert_anonymous(fingerprint)
-    added, unknown, removed = [], [], []
+    added, unknown, removed, still_authorized, withdrawn_now, nothing_to_withdraw = [], [], [], [], [], []
+    mine = (Application.fingerprint == fingerprint, Application.withdrawn_at.is_(None))
     for jid in [str(j).strip() for j in (add_job_ids or []) if str(j).strip()]:
         _assert_anonymous(jid)
         if session.get(Job, jid) is None:
             unknown.append(jid)
             continue
         exists = session.execute(
-            select(Application.receipt_id).where(Application.fingerprint == fingerprint, Application.job_id == jid)
+            select(Application.receipt_id).where(*mine, Application.job_id == jid)
         ).first()
         if exists:
             continue
-        n = session.scalar(select(func.count()).select_from(Application).where(Application.fingerprint == fingerprint)) or 0
+        n = session.scalar(select(func.count()).select_from(Application).where(*mine)) or 0
         if n >= MAX_TRACKED:
             raise OpenHireError("ERR_TOO_MANY", f"A fingerprint follows at most {MAX_TRACKED} postings; remove some first.")
         session.add(Application(receipt_id=_new_id(session, Application, "receipt_id", "t_"), job_id=jid,
@@ -3919,11 +3923,25 @@ def check_applications(
             session.delete(r)
         if rows:
             removed.append(jid)
+        if session.execute(select(Application.receipt_id).where(
+                *mine, Application.job_id == jid, Application.authorized.is_(True))).first():
+            still_authorized.append(jid)
+    for jid in dict.fromkeys(str(j).strip() for j in (withdraw_job_ids or []) if str(j).strip()):
+        _assert_anonymous(jid)
+        rows = session.execute(select(Application).where(
+            *mine, Application.job_id == jid, Application.authorized.is_(True))).scalars().all()
+        for r in rows:
+            r.authorized, r.withdrawn_at = False, now
+        (withdrawn_now if rows else nothing_to_withdraw).append(jid)
     session.flush()
 
     cutoff = verified_cutoff(session)
     apps = session.execute(
-        select(Application).where(Application.fingerprint == fingerprint).order_by(Application.created_at)
+        select(Application).where(*mine).order_by(Application.created_at)
+    ).scalars().all()
+    taken_back = session.execute(
+        select(Application).where(Application.fingerprint == fingerprint, Application.withdrawn_at.isnot(None))
+        .order_by(Application.withdrawn_at)
     ).scalars().all()
     seen: set[str] = set()
     items, counts = [], {"open": 0, "closed": 0, "not_verified_recently": 0}
@@ -3979,9 +3997,30 @@ def check_applications(
                "Stop waiting on the closed and long-unseen ones.") if total else
               "Nothing noted yet. Pass the job_ids you applied to as add_job_ids to start following them.",
     }
+    extra: dict[str, Any] = {}
+    if taken_back:
+        extra["withdrawn"] = [{
+            "job_id": a.job_id, "receipt_id": a.receipt_id,
+            "authorized_on": _aware(a.created_at).date().isoformat() if a.created_at else None,
+            "withdrawn_on": _aware(a.withdrawn_at).date().isoformat(),
+        } for a in taken_back]
+    if withdrawn_now:
+        extra["withdrawn_now"] = withdrawn_now
+        extra["withdrawn_note"] = {
+            "zh": "授权记录已撤回，不再算作您授权过的岗位；留一条「已撤回」的记录。如果您已经在雇主网站上投了，那份投递不受影响，要撤请找雇主。",
+            "en": ("The authorization is withdrawn and no longer counts as one; a record marked withdrawn is kept. "
+                   "If you already applied on the employer's site, that application is unaffected: withdraw it with the employer."),
+        }
+    if nothing_to_withdraw:
+        extra["no_authorization_to_withdraw"] = nothing_to_withdraw
+    if still_authorized:
+        extra["still_authorized"] = still_authorized
+        extra["still_authorized_note"] = (
+            "These carry the user's authorization, which remove_job_ids does not touch. If it was recorded by "
+            "mistake, ask the user, then pass them as withdraw_job_ids.")
     return {
         "fingerprint": fingerprint, "summary": summary, "counts": {**counts, "total": total},
-        "applications": items, "added": added, "removed": removed, "unknown_job_ids": unknown,
+        "applications": items, "added": added, "removed": removed, "unknown_job_ids": unknown, **extra,
         "note": ("Only postings in this index can be followed (job_id from search_jobs). Whether the employer "
                  "will reply is not something any index can see; this answers whether the posting is still there."),
     }

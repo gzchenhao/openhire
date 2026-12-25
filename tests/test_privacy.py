@@ -61,6 +61,7 @@ ALLOWED_COLUMNS = {
         "authorized",
         "delivered_via",
         "created_at",
+        "withdrawn_at",  # 0.9.17: a date, set when the user takes an authorization back
     },
 }
 

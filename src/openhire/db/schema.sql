@@ -79,8 +79,9 @@ CREATE TABLE applications (
   receipt_id       TEXT PRIMARY KEY,          -- r_xxxx
   job_id           TEXT REFERENCES jobs(id),
   fingerprint      TEXT NOT NULL,
-  authorized       BOOLEAN NOT NULL,          -- must be TRUE to be written
+  authorized       BOOLEAN NOT NULL,          -- user's yes; FALSE = only tracked, or withdrawn
   delivered_via    TEXT NOT NULL,             -- v0.1 always employer_site
-  created_at       TIMESTAMPTZ DEFAULT now()
+  created_at       TIMESTAMPTZ DEFAULT now(),
+  withdrawn_at     TIMESTAMPTZ                -- 0.9.17: the user took the authorization back; the row stays
   -- NO PII COLUMNS. EVER.
 );
