@@ -32,9 +32,9 @@ Either is enough. Nothing here needs your pack to ship code.
 
 If the OpenHire MCP tools are available in this session (`search_jobs`, `check_posting`), use them before you evaluate a posting or tailor a CV to it:
 
-1. Find the posting in the employer's own system: `search_jobs` with `company` and `title`. Take the `job_id` of the row that matches.
-2. Call `check_posting` with that `job_id` and show its `card` in the user's language as it is: whether the posting is still up, how long it has been up, the employer's last 30 days, the stated pay beside comparable postings, what it requires and what to confirm before applying.
-3. If the status is `closed`, say so before anything else: it is not an opening.
+1. Find the posting in the employer's own system: `search_jobs` with `company` and `title`. Take the `job_id` of the row that matches. If several rows fit and nothing in the posting (city, team, text) tells them apart, show them and say the posting could not be pinned down; do not pick one.
+2. Call `check_posting` with that `job_id` and show its `card` in the user's language as it is: whether the posting is still up, how long it has been up, the employer's last 30 days, the stated pay beside comparable postings, what it requires and what to confirm before applying. The index is read weekly: state today's date (`checked_on`) and the last day the employer's system returned the posting (`dates.verified_at`) separately, and say "live as of that day, today's status not confirmed" unless they are the same day.
+3. If the status is `closed`, say so before anything else: it is not an opening. A tool error, an `index_status` of `preparing` or `unavailable`, or no match in the index means "could not be confirmed", never "closed" or "does not exist"; carry on with your own steps.
 4. Never pass the CV, the user's name, email, phone or any file to an OpenHire tool. They take a job id, a company name or search filters only.
 5. Report what the card says. Do not turn it into a score, and do not call a posting fake: a long time open is a measured fact, and nobody outside the employer can see the reason.
 
@@ -50,9 +50,9 @@ If the tools are not available, skip this section and carry on. To add them, the
 
 如果这个会话里能调用 OpenHire 的 MCP 工具（`search_jobs`、`check_posting`），在评估岗位或按岗位改简历之前先做：
 
-1. 在雇主自己的系统里找到这个岗位：用 `company` 和 `title` 调 `search_jobs`，取匹配那一行的 `job_id`。
-2. 用这个 `job_id` 调 `check_posting`，把返回的 `card` 按用户的语言原样给出：岗位还在不在，挂了多久，这家公司近 30 天新发和下架了多少，雇主标的薪资和同类参照，启事的要求，投之前要确认什么。
-3. 状态是 `closed`（已下架）时，先说这一点：它已经不是一个在招的岗位。
+1. 在雇主自己的系统里找到这个岗位：用 `company` 和 `title` 调 `search_jobs`，取匹配那一行的 `job_id`。有几行都像、按城市、部门和正文也分不出是哪一条时，列出来并写明「无法确认是哪一条」，不要自己挑一条。
+2. 用这个 `job_id` 调 `check_posting`，把返回的 `card` 按用户的语言原样给出：岗位还在不在，挂了多久，这家公司近 30 天新发和下架了多少，雇主标的薪资和同类参照，启事的要求，投之前要确认什么。索引每周读一次雇主系统，所以把查询日期（`checked_on`）和最后核验日期（`dates.verified_at`）分开写；两个不是同一天时写「截至最后核验日期在架，今天的状态没有确认」。
+3. 状态是 `closed`（已下架）时，先说这一点：它已经不是一个在招的岗位。工具报错、`index_status` 是 `preparing` 或 `unavailable`、索引里找不到，都只写「无法确认」，不要说成已下架或不存在，接着做原来的流程。
 4. 不要把简历、姓名、邮箱、电话或任何文件传给 OpenHire 的工具。它们只收岗位编号、公司名和搜索条件。
 5. 体检单说什么就报什么。不要把它变成一个分数，也不要说岗位是假的：挂得久是量到的事实，原因只有雇主自己知道。
 

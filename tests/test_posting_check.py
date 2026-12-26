@@ -159,3 +159,28 @@ def test_cli_prints_the_card_and_writes_the_page(tmp_path, monkeypatch):
     assert out.read_text(encoding="utf-8").startswith("<!doctype html>")
     bad = CliRunner().invoke(cli.app, ["card", "cardco:nope"])
     assert bad.exit_code == 2
+
+
+def test_live_is_dated_when_it_was_not_read_today(db):
+    """The index is read weekly. "在架" beside today's date reads as "checked today" (the
+    ASu-skills maintainer, 2026-12-25): the card says as of which day, and that today's
+    status is not verified; read on the same day, it says today."""
+    later = cards.check_posting(db, "acme:1", now=NOW + dt.timedelta(days=5))
+    assert later["status"] == "live" and later["checked_on"] == "2026-12-11"
+    assert "**截至 2026-12-06 在架**" in later["card"]["zh"] and "今天的状态没有核实" in later["card"]["zh"]
+    assert "**Live as of 2026-12-06**" in later["card"]["en"] and "today's status is not verified" in later["card"]["en"]
+    assert "**在架**" not in later["card"]["zh"]
+    assert "截至 2026-12-06" in cards.render_html(later, "zh") and "as of 2026-12-06" in cards.render_html(later, "en")
+    same = cards.check_posting(db, "acme:1", now=NOW)
+    assert "**在架**" in same["card"]["zh"] and "今天（2026-12-06）仍返回" in same["card"]["zh"]
+    assert "截至" not in same["card"]["zh"].split("**2.")[0]
+    # The same rule in get_job; a closed posting keeps its own sentence.
+    assert "2026-12-06" in service.get_job(db, "acme:1", now=NOW + dt.timedelta(days=5))["status_in_words"]["zh"]
+    assert "截至" not in cards.check_posting(db, "acme:closed", now=NOW)["card"]["zh"].split("**2.")[0]
+
+
+def test_followed_postings_say_as_of_which_day(db):
+    out = service.check_applications(db, "#apps-k2p7x8q1z9", add_job_ids=["acme:1"], now=NOW + dt.timedelta(days=5))
+    row = out["applications"][0]
+    assert row["status_in_words"]["zh"].startswith("截至 2026-12-06 还在雇主系统上")
+    assert "as of 2026-12-06" in row["status_in_words"]["en"] and row["verified_at"].startswith("2026-12-06")

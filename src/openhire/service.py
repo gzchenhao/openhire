@@ -661,6 +661,22 @@ def _date_source(job: Job, company: Company | None) -> str:
     return "employer_ats"
 
 
+def live_as_of(verified_at: dt.datetime | None, now: dt.datetime) -> dict | None:
+    """How a posting's live status is said out loud: as of the day the employer's system last
+    returned it. The index is read weekly, so "live" next to today's date reads as "checked
+    today" when it was not (raised by the ASu-skills maintainer, 2026-12-25)."""
+    if verified_at is None:
+        return None
+    day = _aware(verified_at).date()
+    d = day.isoformat()
+    if day >= now.date():
+        return {"zh": f"雇主系统今天（{d}）仍返回这条岗位。",
+                "en": f"The employer's system returned this posting today ({d})."}
+    return {"zh": f"雇主系统在 {d} 仍返回这条岗位；今天的状态没有核实，要确认就让助手现读一次这家公司。",
+            "en": (f"The employer's system still returned this posting on {d}; today's status is not verified. "
+                   "To confirm it, have the assistant read this employer again now.")}
+
+
 def dates_in_words(posted_day: dt.date | None, days_open: int | None, source: str,
                    verified_day: dt.date | None, correction: dict | None = None,
                    updated_day: dt.date | None = None, delisted_day: dt.date | None = None) -> dict:
@@ -1769,7 +1785,7 @@ def get_job(session: Session, job_id: str, now: dt.datetime | None = None,
                  "en": "The employer's system has not returned this posting in over 30 days; run refresh_index before applying."}
     else:
         status = "live"
-        words = None
+        words = live_as_of(job.verified_at, now)
     # No query here, so no match score: a 0 would read as "a poor fit".
     for k in ("rank_score", "match_quality", "matched_skills"):
         row.pop(k, None)
@@ -3970,9 +3986,10 @@ def check_applications(
             status = "open"
             age = f"已在架 {(now - posted).days} 天" if posted else "雇主没标发布日期"
             touched = "，你记下之后雇主改动过它" if (updated and since and updated > since) else ""
-            zh = f"还在雇主系统上（{age}{touched}）。还在架不代表会回复，只说明岗位没撤。"
-            en = (f"Still on the employer's system ({f'open {(now - posted).days} days' if posted else 'no posting date from the employer'}"
-                  f"{'; the employer edited it after you noted it' if touched else ''}). Live does not mean a reply is coming, only that the posting was not withdrawn.")
+            as_of = _aware(job.verified_at).date().isoformat()
+            zh = f"截至 {as_of} 还在雇主系统上（{age}{touched}）。还在架不代表会回复，只说明到那天岗位没撤。"
+            en = (f"Still on the employer's system as of {as_of} ({f'open {(now - posted).days} days' if posted else 'no posting date from the employer'}"
+                  f"{'; the employer edited it after you noted it' if touched else ''}). Live does not mean a reply is coming, only that the posting had not been withdrawn by then.")
         counts[status] += 1
         items.append({
             "job_id": job.id, "title": job.title,
@@ -3983,6 +4000,7 @@ def check_applications(
             "days_since_noted": days_since,
             "status": status,
             "status_in_words": {"zh": zh, "en": en},
+            "verified_at": _aware(job.verified_at).isoformat() if job.verified_at else None,
             "apply_channel": job.apply_channel,
         })
     order = {"closed": 0, "not_verified_recently": 1, "open": 2}

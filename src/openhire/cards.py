@@ -51,6 +51,15 @@ _STATUS = {
 }
 
 
+def _status_label(check: dict, lang: str) -> str:
+    """The status, dated when it is not today's: "live as of 2026-12-21", never a bare "live"
+    beside the date of the check."""
+    day = (check["dates"].get("verified_at") or "")[:10]
+    if check["status"] != "live" or not day or day >= check["checked_on"]:
+        return _STATUS[check["status"]][lang]
+    return f"截至 {day} 在架" if lang == "zh" else f"live as of {day}"
+
+
 def _money(n: int | None) -> str:
     return f"{n:,}" if n is not None else "?"
 
@@ -212,12 +221,10 @@ def _lines(check: dict, lang: str) -> list[tuple[str, list[str]]]:
     sec: list[tuple[str, list[str]]] = []
 
     # 1 still there?
-    s1 = [("**" + _STATUS[st][lang] + "**" if zh else "**" + _STATUS[st]["en"].capitalize() + "**")]
+    label = _status_label(check, lang)
+    s1 = ["**" + (label if zh else label[0].upper() + label[1:]) + "**"]
     if check.get("status_in_words"):
         s1.append(check["status_in_words"][lang])
-    elif d.get("verified_at"):
-        day = d["verified_at"][:10]
-        s1.append(f"雇主系统在 {day} 仍返回这条岗位。" if zh else f"The employer's system still returned this posting on {day}.")
     sec.append(("还在不在" if zh else "Is it still there", s1))
 
     # 2 how long
@@ -372,7 +379,9 @@ def _strip(check: dict, lang: str) -> str:
     tr = (check["employer"].get("hiring_trend") or {})
     floor = d.get("date_source") == "index_first_seen"
     tiles = [
-        ("状态" if zh else "Status", _STATUS[check["status"]][lang], ""),
+        ("状态" if zh else "Status", _STATUS[check["status"]][lang],
+         "" if _status_label(check, lang) == _STATUS[check["status"]][lang]
+         else (f"截至 {d['verified_at'][:10]}" if zh else f"as of {d['verified_at'][:10]}")),
         ("在架" if zh else "Days up",
          (("至少 " if zh else "at least ") if floor else "") + (f"{d['days_open']} 天" if zh else f"{d['days_open']} days") if d.get("days_open") is not None else "?",
          ("从首次发现算起" if zh else "since first seen") if floor else ("雇主发布日期" if zh else "employer's own date")),

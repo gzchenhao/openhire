@@ -608,6 +608,11 @@ def check_posting(job_id: str) -> dict:
     own sentence on visas); (6) what to confirm before applying; (7) what nobody can see
     (whether the employer read the application, headcount, why a posting stays up).
 
+    `checked_on` is today; `dates.verified_at` is the last day the employer's system returned
+    the posting, up to a week earlier (the index is read weekly). Keep the two apart: say
+    "live as of <verified_at>, today's status not confirmed", never "live today" unless they
+    are the same day. For today's status call refresh_index for the employer, then this again.
+
     Print the card in the user's language as it is: do not reorder it, do not add a score, a
     verdict or advice to apply or not, and do not call a posting fake, a ghost or 僵尸岗. A
     long time open is a measured fact; why is listed under what nobody can see. For the
