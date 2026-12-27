@@ -559,7 +559,8 @@ def check_sector(value: str | None) -> str | None:
         raise OpenHireError(
             "ERR_UNKNOWN_SECTOR",
             f"Unknown sector {value!r}. Use autonomous_driving (自动驾驶 / 智驾), embodied_ai "
-            "(具身 / 机器人), ai_infra (大模型 / AI), finance (金融 / 银行; Hong Kong postings so far) or other.",
+            "(具身 / 机器人), ai_infra (大模型 / AI), semiconductors (芯片 / 半导体), battery (动力电池), "
+            "aerospace (商业航天 / 低空), finance (金融 / 银行; Hong Kong postings so far) or other.",
         )
     return out
 
@@ -899,7 +900,7 @@ def job_posting(job: Job, company: Company | None, requested_skills: list[str], 
         # Same role, several cities → same role_group. See role_group() above.
         "role_group": role_group(job.company_id, job.title),
         # The employer's sector (seed/sectors.py): autonomous_driving | embodied_ai | ai_infra |
-        # other, or null for a board the user added themselves.
+        # semiconductors | battery | aerospace | finance | other, or null for a board the user added themselves.
         "sector": _sector_of(job.company_id),
         "datePosted": posted.date().isoformat() if posted else None,
         "days_open": age_days,

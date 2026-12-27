@@ -106,3 +106,25 @@ def test_back_office_words_reach_the_functions():
     assert {"compliance", "risk", "operations", "legal", "合规", "风控"} <= set(words)
     assert expand_title_term("compliance") == ["compliance"]
     assert "risk" in expand_title_term("Back Office")
+
+
+def test_census_employers_are_never_sent_to_a_paid_extractor():
+    """reports/176: employers added from the 2026-12-27 census on cost nothing to extract,
+    whatever sector they are labelled with."""
+    from openhire.pipeline import rebuild
+
+    seeded = {c.slug for c in all_candidates()}
+    assert set(sectors.ZERO_EXTRACTION_EMPLOYERS) <= seeded
+    assert len(sectors.ZERO_EXTRACTION_EMPLOYERS) == len(set(sectors.ZERO_EXTRACTION_EMPLOYERS)) == 32
+    for cid in ("catl", "cxmt", "cambricon", "efort", "seres", "aerofugia", "intsig"):
+        assert sectors.zero_extraction(cid), cid
+    for cid in ("unitree", "waymo", "anthropic", "kunlunxin"):     # labelled before the census: unchanged
+        assert not sectors.zero_extraction(cid), cid
+    ids = sectors.zero_extraction_ids()
+    assert "catl" in ids and "cicc-hk" in ids and "unitree" not in ids and len(ids) == len(set(ids))
+    sql = str(rebuild._PAID_ALLOWED().compile(compile_kwargs={"literal_binds": True}))
+    assert "'catl'" in sql and "'cicc-hk'" in sql and "NOT IN" in sql
+    for word, want in (("芯片", "semiconductors"), ("半导体", "semiconductors"), ("动力电池", "battery"),
+                       ("商业航天", "aerospace"), ("低空", "aerospace"), ("chips", "semiconductors")):
+        assert service.check_sector(word) == want
+    assert sectors.sector_of("cambricon") == "ai_infra" and sectors.sector_of("semidrive") == "autonomous_driving"

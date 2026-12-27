@@ -41,7 +41,7 @@ _LEVEL_ZH = {"intern": "实习", "junior": "初级", "senior": "高级", "staff"
 _FAMILY_ZH = {"engineering": "工程", "data": "数据", "product": "产品", "design": "设计", "marketing": "市场",
               "sales": "销售", "hr": "人力", "ops": "运营", "other": "其他"}
 _SECTOR_ZH = {"autonomous_driving": "智驾", "embodied_ai": "具身", "ai_infra": "AI 基础设施", "finance": "金融",
-              "other": "其他"}
+              "semiconductors": "芯片", "battery": "动力电池", "aerospace": "航天与低空", "other": "其他"}
 _DEGREE_ZH = {"associate": "大专", "bachelor": "本科", "master": "硕士", "phd": "博士"}
 _TRACK_ZH = {"campus": "校招", "intern": "实习", "experienced": "社招"}
 _STATUS = {

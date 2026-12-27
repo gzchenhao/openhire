@@ -280,6 +280,28 @@ _BEISEN = [
     # 2026-10-30, the AV / embodied survey (reports/119): found on the employers' own careers
     # pages and read live with this adapter the same day.
     ('dreame', '追觅 Dreame'),  # 2000 live
+    # 2026-12-27, the first domestic deep tech census (reports/168 step 3, reports/176): a
+    # Default-environment session found each board on the employer's own site, and this adapter
+    # read every one live the same day (postings on the board in the comment). None of these is
+    # ever sent to a paid extractor (seed/sectors.ZERO_EXTRACTION_EMPLOYERS).
+    ("bfhc3", "北方华创 NAURA", "naura"),                 # 10, fab equipment
+    ("cxmt", "长鑫存储 CXMT"),                            # 1815, DRAM
+    ("ymtc", "长江存储 YMTC"),                            # 699, NAND
+    ("efort", "埃夫特 EFORT"),                            # 32, industrial robots
+    ("gotion", "国轩高科 Gotion"),                        # 343, batteries
+    ("sunwoda", "欣旺达 Sunwoda"),                        # 126, batteries
+    ("svolt", "蜂巢能源 SVOLT"),                          # 74, batteries
+    ("farasisenergy", "孚能科技 Farasis", "farasis"),     # 46, batteries
+    ("leadchina", "先导智能 LEAD"),                       # 115, battery equipment
+    ("btrchina", "贝特瑞 BTR", "btr"),                    # 28, battery materials
+    ("sokon", "赛力斯 SERES", "seres"),                   # 157, EVs (the tenant is its old name)
+    ("cas-space", "中科宇航 CAS Space"),                  # 121, rockets
+    ("minospace", "微纳星空 MinoSpace"),                  # 20, satellites
+    ("jouav", "纵横股份 JOUAV"),                          # 42, industrial drones
+    ("intellif1", "云天励飞 Intellifusion", "intellif"),  # 56, vision AI and AI chips
+    ("unisound", "云知声 Unisound"),                      # 34, speech AI
+    ("mininglamp", "明略科技 Mininglamp"),                # 19, enterprise AI
+    ("intsig", "合合信息 INTSIG"),                        # 21, document AI
 ]
 
 
@@ -325,6 +347,25 @@ _MOKA = [
     ("iluvatar/98705", "天数智芯 Iluvatar CoreX", "iluvatar"),  # 62 live, GPU
     ("smartmore/40505", "思谋科技 SmartMore", "smartmore"),     # 24 live, industrial vision AI
     ("4paradigm/5072", "第四范式 4Paradigm", "4paradigm"),      # 2 live, AI platform, HK-listed
+    # 2026-12-27, the first domestic deep tech census (reports/176), as under Beisen above.
+    # Three of these link from the employer's site on its own domain or the mobile path
+    # (recruitment.metax-tech.com, hr.rock-chips.com, talent.catl.com, /m/apply/); the same
+    # org/siteId answers here.
+    ("cambricon/1113", "寒武纪 Cambricon", "cambricon"),            # 58, AI chips
+    ("gigadevice/100227", "兆易创新 GigaDevice", "gigadevice"),     # 132, memory and MCUs
+    ("amec/28371", "中微公司 AMEC", "amec"),                        # 267, fab equipment
+    ("empyrean/118495", "华大九天 Empyrean", "empyrean"),           # 82, EDA
+    ("metax-tech/58147", "沐曦 MetaX", "metax"),                    # 57, GPUs
+    ("semidrive/42940", "芯驰科技 SemiDrive", "semidrive"),         # 8, automotive chips
+    ("rock-chips/44101", "瑞芯微 Rockchip", "rockchip"),            # 75, SoCs
+    ("dhrobotics/182403", "大寰机器人 DH-Robotics", "dhrobotics"),  # 23, grippers
+    ("baolong/45811", "保隆科技 Baolong", "baolong"),               # 103, automotive sensors
+    ("g-pal/45074", "几何伙伴 Geometrical-PAL", "gpal"),            # 54, 4D radar for driving
+    ("catlhr/96144", "宁德时代 CATL", "catl"),                      # 1350, batteries
+    # The org is Geely's, the site is Aerofugia's own: all 73 postings are its eVTOL roles in Chengdu.
+    ("geely/94420", "沃飞长空 Aerofugia", "aerofugia"),             # 73, eVTOL
+    ("jingtai/2144", "晶泰科技 XtalPi", "xtalpi"),                  # 98, AI for drug and materials discovery
+    ("qunhemail/2833", "群核科技 Manycore", "qunhe"),               # 62, spatial AI and design software
 ]
 
 # --- NIO 蔚来 (`www.nio.cn/careers/jobs`): a first-party employer mirror, not an ATS ---

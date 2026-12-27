@@ -1,0 +1,372 @@
+[
+ {
+  "tenant": "cambricon/1113",
+  "name": "寒武纪",
+  "ats": "moka",
+  "url": "https://app.mokahr.com/apply/cambricon/1113",
+  "postings_on_board": 58,
+  "complete": true,
+  "newest_posted": "2026-12-31",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "gigadevice/100227",
+  "name": "兆易创新",
+  "ats": "moka",
+  "url": "https://app.mokahr.com/apply/gigadevice/100227",
+  "postings_on_board": 132,
+  "complete": true,
+  "newest_posted": "2026-12-25",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "bfhc3",
+  "name": "北方华创",
+  "ats": "beisen",
+  "url": "https://bfhc3.zhiye.com/social/jobs",
+  "postings_on_board": 10,
+  "complete": true,
+  "newest_posted": "2026-12-08",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "amec/28371",
+  "name": "中微公司",
+  "ats": "moka",
+  "url": "https://app.mokahr.com/apply/amec/28371",
+  "postings_on_board": 267,
+  "complete": true,
+  "newest_posted": "2026-12-26",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "empyrean/118495",
+  "name": "华大九天",
+  "ats": "moka",
+  "url": "https://app.mokahr.com/apply/empyrean/118495",
+  "postings_on_board": 82,
+  "complete": true,
+  "newest_posted": "2026-11-11",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "cxmt",
+  "name": "长鑫存储",
+  "ats": "beisen",
+  "url": "https://cxmt.zhiye.com/social/jobs",
+  "postings_on_board": 1815,
+  "complete": true,
+  "newest_posted": "2026-12-25",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "ymtc",
+  "name": "长江存储",
+  "ats": "beisen",
+  "url": "https://ymtc.zhiye.com/social/jobs",
+  "postings_on_board": 699,
+  "complete": true,
+  "newest_posted": "2026-12-26",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "metax-tech/58147",
+  "name": "沐曦",
+  "ats": "moka",
+  "url": "https://app.mokahr.com/apply/metax-tech/58147",
+  "postings_on_board": 57,
+  "complete": true,
+  "newest_posted": "2026-12-27",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "semidrive/42940",
+  "name": "芯驰科技",
+  "ats": "moka",
+  "url": "https://app.mokahr.com/apply/semidrive/42940",
+  "postings_on_board": 8,
+  "complete": true,
+  "newest_posted": "2026-12-11",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "rock-chips/44101",
+  "name": "瑞芯微",
+  "ats": "moka",
+  "url": "https://app.mokahr.com/apply/rock-chips/44101",
+  "postings_on_board": 75,
+  "complete": true,
+  "newest_posted": "2026-10-12",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "hcfa",
+  "name": "禾川科技",
+  "ats": "beisen",
+  "url": "https://hcfa.zhiye.com/social/jobs",
+  "postings_on_board": 3,
+  "complete": true,
+  "newest_posted": "2026-04-01",
+  "added_to_seed": false
+ },
+ {
+  "tenant": "moons1",
+  "name": "鸣志电器",
+  "ats": "beisen",
+  "url": "https://moons1.zhiye.com/social/jobs",
+  "postings_on_board": 7,
+  "complete": true,
+  "newest_posted": "2022-12-30",
+  "added_to_seed": false
+ },
+ {
+  "tenant": "leisai/115938",
+  "name": "雷赛智能",
+  "ats": "moka",
+  "url": "https://app.mokahr.com/apply/leisai/115938",
+  "postings_on_board": 3,
+  "complete": true,
+  "newest_posted": "2025-09-12",
+  "added_to_seed": false
+ },
+ {
+  "tenant": "dhrobotics/182403",
+  "name": "大寰机器人",
+  "ats": "moka",
+  "url": "https://app.mokahr.com/apply/dhrobotics/182403",
+  "postings_on_board": 23,
+  "complete": true,
+  "newest_posted": "2026-12-25",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "efort",
+  "name": "埃夫特",
+  "ats": "beisen",
+  "url": "https://efort.zhiye.com/social/jobs",
+  "postings_on_board": 32,
+  "complete": true,
+  "newest_posted": "2026-12-16",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "baolong/45811",
+  "name": "保隆科技",
+  "ats": "moka",
+  "url": "https://app.mokahr.com/apply/baolong/45811",
+  "postings_on_board": 103,
+  "complete": true,
+  "newest_posted": "2026-12-24",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "g-pal/45074",
+  "name": "几何伙伴",
+  "ats": "moka",
+  "url": "https://app.mokahr.com/apply/g-pal/45074",
+  "postings_on_board": 54,
+  "complete": true,
+  "newest_posted": "2026-11-05",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "catlhr/96144",
+  "name": "宁德时代",
+  "ats": "moka",
+  "url": "https://app.mokahr.com/apply/catlhr/96144",
+  "postings_on_board": 1350,
+  "complete": true,
+  "newest_posted": "2026-12-26",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "gotion",
+  "name": "国轩高科",
+  "ats": "beisen",
+  "url": "https://gotion.zhiye.com/social/jobs",
+  "postings_on_board": 343,
+  "complete": true,
+  "newest_posted": "2026-12-25",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "sunwoda",
+  "name": "欣旺达",
+  "ats": "beisen",
+  "url": "https://sunwoda.zhiye.com/social/jobs",
+  "postings_on_board": 126,
+  "complete": true,
+  "newest_posted": "2026-12-23",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "svolt",
+  "name": "蜂巢能源",
+  "ats": "beisen",
+  "url": "https://svolt.zhiye.com/social/jobs",
+  "postings_on_board": 74,
+  "complete": true,
+  "newest_posted": "2026-12-24",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "farasisenergy",
+  "name": "孚能科技",
+  "ats": "beisen",
+  "url": "https://farasisenergy.zhiye.com/social/jobs",
+  "postings_on_board": 46,
+  "complete": true,
+  "newest_posted": "2026-11-06",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "leadchina",
+  "name": "先导智能",
+  "ats": "beisen",
+  "url": "https://leadchina.zhiye.com/social/jobs",
+  "postings_on_board": 115,
+  "complete": true,
+  "newest_posted": "2026-11-04",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "btrchina",
+  "name": "贝特瑞",
+  "ats": "beisen",
+  "url": "https://btrchina.zhiye.com/social/jobs",
+  "postings_on_board": 28,
+  "complete": true,
+  "newest_posted": "2026-10-23",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "sokon",
+  "name": "赛力斯",
+  "ats": "beisen",
+  "url": "https://sokon.zhiye.com/social/jobs",
+  "postings_on_board": 157,
+  "complete": true,
+  "newest_posted": "2026-12-24",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "cas-space",
+  "name": "中科宇航",
+  "ats": "beisen",
+  "url": "https://cas-space.zhiye.com/social/jobs",
+  "postings_on_board": 121,
+  "complete": true,
+  "newest_posted": "2026-12-21",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "minospace",
+  "name": "微纳星空",
+  "ats": "beisen",
+  "url": "https://minospace.zhiye.com/social/jobs",
+  "postings_on_board": 20,
+  "complete": true,
+  "newest_posted": "2026-12-21",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "geely/94420",
+  "name": "沃飞长空",
+  "ats": "moka",
+  "url": "https://app.mokahr.com/apply/geely/94420",
+  "postings_on_board": 73,
+  "complete": true,
+  "newest_posted": "2026-12-24",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "jouav",
+  "name": "纵横股份",
+  "ats": "beisen",
+  "url": "https://jouav.zhiye.com/social/jobs",
+  "postings_on_board": 42,
+  "complete": true,
+  "newest_posted": "2026-12-21",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "geovis",
+  "name": "中科星图",
+  "ats": "beisen",
+  "url": "https://geovis.zhiye.com/social/jobs",
+  "postings_on_board": 5,
+  "complete": true,
+  "newest_posted": "2026-04-01",
+  "added_to_seed": false
+ },
+ {
+  "tenant": "intellif1",
+  "name": "云天励飞",
+  "ats": "beisen",
+  "url": "https://intellif1.zhiye.com/social/jobs",
+  "postings_on_board": 56,
+  "complete": true,
+  "newest_posted": "2026-12-25",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "unisound",
+  "name": "云知声",
+  "ats": "beisen",
+  "url": "https://unisound.zhiye.com/social/jobs",
+  "postings_on_board": 34,
+  "complete": true,
+  "newest_posted": "2026-10-26",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "mininglamp",
+  "name": "明略科技",
+  "ats": "beisen",
+  "url": "https://mininglamp.zhiye.com/social/jobs",
+  "postings_on_board": 19,
+  "complete": true,
+  "newest_posted": "2026-06-26",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "intsig",
+  "name": "合合信息",
+  "ats": "beisen",
+  "url": "https://intsig.zhiye.com/social/jobs",
+  "postings_on_board": 21,
+  "complete": true,
+  "newest_posted": "2026-12-22",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "jingtai/2144",
+  "name": "晶泰科技",
+  "ats": "moka",
+  "url": "https://app.mokahr.com/apply/jingtai/2144",
+  "postings_on_board": 98,
+  "complete": true,
+  "newest_posted": "2026-12-03",
+  "added_to_seed": true
+ },
+ {
+  "tenant": "laiye",
+  "name": "来也科技",
+  "ats": "beisen",
+  "url": "https://laiye.zhiye.com/social/jobs",
+  "postings_on_board": 2,
+  "complete": true,
+  "newest_posted": "2025-09-04",
+  "added_to_seed": false
+ },
+ {
+  "tenant": "qunhemail/2833",
+  "name": "群核科技",
+  "ats": "moka",
+  "url": "https://app.mokahr.com/apply/qunhemail/2833",
+  "postings_on_board": 62,
+  "complete": true,
+  "newest_posted": "2026-12-17",
+  "added_to_seed": true
+ }
+]

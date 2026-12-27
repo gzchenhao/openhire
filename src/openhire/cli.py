@@ -286,7 +286,7 @@ def search(
     title: str = typer.Option(None, "--title", help="Comma-separated title words, ANY match, e.g. 招聘 / recruit,hrbp / 感知. The filter for roles no skill tag names."),
     title_exclude: str = typer.Option(None, "--title-exclude", help="Comma-separated title words to keep OUT, e.g. 专家 / manager."),
     seniority: str = typer.Option(None, "--seniority", help="Comma-separated levels the title names: ic / management, or intern, junior, senior, staff, lead, manager, director, unknown."),
-    sector: str = typer.Option(None, "--sector", help="autonomous_driving / embodied_ai / ai_infra / other (or 智驾 / 具身 / 大模型 / 其他)."),
+    sector: str = typer.Option(None, "--sector", help="autonomous_driving / embodied_ai / ai_infra / semiconductors / battery / aerospace / finance / other (or 智驾 / 具身 / 大模型 / 芯片 / 电池 / 航天 / 金融 / 其他)."),
     entry_level: bool = typer.Option(False, "--entry-level", help="Only postings open to a new graduate (校招 / 实习 / 无经验要求 / junior)."),
     posted_within_days: int = typer.Option(None, "--posted-within-days", help="Only postings the employer published in the last N days, e.g. 14."),
     limit: int = typer.Option(10, "--limit", help="Max results."),

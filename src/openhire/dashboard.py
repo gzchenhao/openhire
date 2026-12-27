@@ -40,7 +40,7 @@ def known_fingerprints(session: Session) -> list[str]:
 
 _VALUE_ZH = {"engineering": "工程", "data": "数据", "product": "产品", "design": "设计", "marketing": "市场", "sales": "销售",
              "hr": "人力", "ops": "运营", "autonomous_driving": "智驾", "embodied_ai": "具身", "ai_infra": "AI 基础设施",
-             "finance": "金融", "ic": "非管理岗", "management": "管理岗"}
+             "finance": "金融", "semiconductors": "芯片", "battery": "动力电池", "aerospace": "航天与低空", "ic": "非管理岗", "management": "管理岗"}
 
 
 def _filters_in_words(f: dict, lang: str) -> str:

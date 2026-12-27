@@ -45,9 +45,9 @@ MAX_CONSECUTIVE_429 = 5
 
 
 def _PAID_ALLOWED():
-    """Rows a paid extractor may touch: not in a zero-extraction sector (seed/sectors.py)."""
-    from ..seed.sectors import ZERO_EXTRACTION, company_ids_in
-    ids = [cid for s in ZERO_EXTRACTION for cid in company_ids_in(s)]
+    """Rows a paid extractor may touch: not a zero-extraction sector or employer (seed/sectors.py)."""
+    from ..seed.sectors import zero_extraction_ids
+    ids = zero_extraction_ids()
     return Job.company_id.notin_(ids) if ids else true()
 
 
