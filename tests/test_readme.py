@@ -207,16 +207,16 @@ def test_the_stated_download_size_is_the_current_one():
     """The public snapshot was 63 MB on 2026-11-30 (58.9 MB on 11-16); the READMEs, the reference
     and two messages still said 30 MB. One figure everywhere; change them together.
 
-    50 MB since 0.9.10: the snapshot no longer carries the text of postings closed more than
+    55 MB (50 from 0.9.10 to 0.9.19): the snapshot no longer carries the text of postings closed more than
     30 days before (68.0 MB became 50.3 MB on the 2026-12-08 data, reports/171)."""
     places = {
-        "README.md": "about 50 MB",
-        "README.zh-CN.md": "约 50 MB",
-        "docs/reference.md": "~50 MB",
-        "src/openhire/cli.py": "约 50MB",
-        "src/openhire/service.py": "~50 MB",
-        "src/openhire/mcp_server.py": "about 50 MB",
-        "mcpb/manifest.json": "~50 MB",
+        "README.md": "about 55 MB",
+        "README.zh-CN.md": "约 55 MB",
+        "docs/reference.md": "~55 MB",
+        "src/openhire/cli.py": "约 55MB",
+        "src/openhire/service.py": "~55 MB",
+        "src/openhire/mcp_server.py": "about 55 MB",
+        "mcpb/manifest.json": "~55 MB",
     }
     for rel, said in places.items():
         text = (ROOT / rel).read_text(encoding="utf-8")

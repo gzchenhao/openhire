@@ -1,63 +1,78 @@
 {
-  "generated_at": "2026-12-21T16:55:18.465831+00:00",
-  "companies_in_index": 227,
-  "employers_with_live_postings": 226,
-  "live_postings": 26561,
+  "generated_at": "2026-12-28T15:40:19.879247+00:00",
+  "companies_in_index": 259,
+  "employers_with_live_postings": 258,
+  "live_postings": 32571,
   "postings_unverified_over_30d": 2204,
-  "postings_with_employer_posting_date": 25573,
-  "median_days_open": 76,
-  "pct_open_over_90d": 45.5,
-  "pct_open_over_180d": 28.9,
+  "postings_with_employer_posting_date": 31587,
+  "median_days_open": 94,
+  "pct_open_over_90d": 50.4,
+  "pct_open_over_180d": 30.0,
   "pct_open_over_365d": 14.7,
-  "ghost_hi_postings": 5874,
-  "ghost_hi_with_last_touched_reported": 2046,
-  "pct_ghost_hi_touched_within_30d": 78,
-  "live_postings_open_to_new_grads": 889,
-  "live_postings_with_employer_published_pay": 14389,
+  "ghost_hi_postings": 8055,
+  "ghost_hi_with_last_touched_reported": 2774,
+  "pct_ghost_hi_touched_within_30d": 70,
+  "live_postings_open_to_new_grads": 993,
+  "live_postings_with_employer_published_pay": 15035,
   "live_postings_with_employer_published_pay_by_currency": {
-    "USD": 12349,
-    "CNY": 1537,
-    "GBP": 183,
-    "EUR": 179,
+    "USD": 12328,
+    "CNY": 2220,
+    "GBP": 177,
+    "EUR": 168,
     "CAD": 85,
-    "SGD": 19,
+    "SGD": 18,
     "AUD": 10,
     "BRL": 8,
+    "SAR": 6,
     "MXN": 4,
     "SEK": 4,
-    "SAR": 4,
     "JPY": 3,
     "INR": 2,
     "HUF": 1,
     "MXV": 1
   },
   "new_postings_by_sector_30d": {
-    "window_end": "2026-12-21",
+    "window_end": "2026-12-28",
     "by_sector": {
       "autonomous_driving": {
-        "last_30d": 1500,
-        "prior_30d": 2021,
-        "change_pct": -26
+        "last_30d": 1556,
+        "prior_30d": 1869,
+        "change_pct": -17
       },
       "embodied_ai": {
-        "last_30d": 504,
-        "prior_30d": 622,
-        "change_pct": -19
+        "last_30d": 527,
+        "prior_30d": 592,
+        "change_pct": -11
       },
       "ai_infra": {
-        "last_30d": 1885,
-        "prior_30d": 2242,
-        "change_pct": -16
+        "last_30d": 1925,
+        "prior_30d": 2069,
+        "change_pct": -7
+      },
+      "semiconductors": {
+        "last_30d": 503,
+        "prior_30d": 206,
+        "change_pct": 144
+      },
+      "battery": {
+        "last_30d": 348,
+        "prior_30d": 173,
+        "change_pct": 101
+      },
+      "aerospace": {
+        "last_30d": 33,
+        "prior_30d": 33,
+        "change_pct": 0
       },
       "finance": {
-        "last_30d": 25,
-        "prior_30d": 59,
-        "change_pct": -58
+        "last_30d": 26,
+        "prior_30d": 68,
+        "change_pct": -62
       },
       "other": {
-        "last_30d": 2462,
-        "prior_30d": 2807,
-        "change_pct": -12
+        "last_30d": 2339,
+        "prior_30d": 2639,
+        "change_pct": -11
       }
     }
   }

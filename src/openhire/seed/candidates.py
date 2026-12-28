@@ -440,12 +440,11 @@ _WORKDAY = [
 # 2026-10-30 (reports/121): readers ported from career-ops (MIT); every tenant read live that
 # day with our default client. Rippling's list carries no posting date (date_signal
 # not_reported_by_ats); Personio's XML feed carries createdAt.
-_RIPPLING = [
-    ('forterra', 'Forterra', 'forterra'),  # 55 live
-    ('foundation-robotics', 'Foundation Robotics', 'foundation-robotics'),  # 26 live
-    ('mytra', 'Mytra', 'mytra'),  # 43 live
-    ('bonsairoboticsmain', 'Bonsai Robotics', 'bonsai-robotics'),  # 8 live
-]
+# 2026-12-28 (reports/177): Forterra, Foundation Robotics, Mytra and Bonsai Robotics left the
+# seed list. Rippling answered every read of all four with HTTP 403 on the 12-21 and 12-28
+# weekly runs and on 12-22 from the maintainer's own computer; we stop rather than work around
+# it. They are in the portal directory under the same company ids (seed/not_indexed.py).
+_RIPPLING: list[tuple[str, str, str]] = []
 _PERSONIO = [
     ('wandelbots', 'Wandelbots', 'wandelbots'),  # 11 live
     ('franka-robotics', 'Franka Robotics', 'franka-robotics'),  # 3 live

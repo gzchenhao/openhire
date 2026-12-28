@@ -1928,10 +1928,10 @@ def diagnose_empty_search(
             "hint": (
                 "There is no job index on this machine yet, so this is not a miss: there was "
                 "nothing to search. Run `ohp bootstrap` to download the public snapshot "
-                "(~50 MB, no account), or start the MCP server with `ohp serve`, which fetches "
+                "(~55 MB, no account), or start the MCP server with `ohp serve`, which fetches "
                 "it by itself on first run. "
                 "本机还没有职位索引，所以这不是「没找到」，是「没得找」。跑 `ohp bootstrap` "
-                "下载公开快照（约 50 MB，无需注册），或直接 `ohp serve`，服务器会自己拉。"
+                "下载公开快照（约 55 MB，无需注册），或直接 `ohp serve`，服务器会自己拉。"
             ),
             "filters_applied": _applied(),
         }

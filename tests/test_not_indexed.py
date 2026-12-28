@@ -67,11 +67,13 @@ CEASED_IDS = ["haomo"]
 FINANCE_1130_IDS = ("citi-hk", "barclays-hk", "fidelity-intl-hk")
 # 2026-12-14 (reports/172): NVIDIA's Workday board, cut short from 11-17, nothing on 12-08 and 12-14.
 WORKDAY_1214_IDS = ("nvidia",)
+# 2026-12-28 (reports/177): Rippling refused every read of its four employers two weeks running.
+RIPPLING_1228_IDS = ("forterra", "foundation-robotics", "mytra", "bonsai-robotics")
 
 
 def test_registry_holds_the_feishu_employers_nio_the_own_page_ones_and_haomo():
     ids = [e.id for e in not_indexed.NOT_INDEXED]
-    assert ids == [*FEISHU_IDS, "nio", *OWN_PAGE_IDS, *OTHER_IDS, *SURVEY_1030_IDS, *SURVEY_1103_IDS, *CEASED_IDS, *FINANCE_1130_IDS, *WORKDAY_1214_IDS]
+    assert ids == [*FEISHU_IDS, "nio", *OWN_PAGE_IDS, *OTHER_IDS, *SURVEY_1030_IDS, *SURVEY_1103_IDS, *CEASED_IDS, *FINANCE_1130_IDS, *WORKDAY_1214_IDS, *RIPPLING_1228_IDS]
     assert len(set(ids)) == len(ids)
     for e in not_indexed.NOT_INDEXED:
         assert e.aliases, e.id
@@ -211,7 +213,7 @@ def test_registry_urls_are_the_confirmed_ones_and_say_what_confirmed_them():
     assert "bot-challenge" in not_indexed.by_id("innoviz").reason
     by_title = {e.id for e in not_indexed.NOT_INDEXED if e.confirmed_by == "title"}
     assert by_title == (set(urls) - {"sensetime", "nio", "deeprobotics", "haomo"} - survey_1020 - survey_1021
-                        - set(SURVEY_1030_IDS) - (set(SURVEY_1103_IDS) - {"xpeng-motors"}) - set(FINANCE_1130_IDS) - set(WORKDAY_1214_IDS))
+                        - set(SURVEY_1030_IDS) - (set(SURVEY_1103_IDS) - {"xpeng-motors"}) - set(FINANCE_1130_IDS) - set(WORKDAY_1214_IDS) - set(RIPPLING_1228_IDS))
     assert "zhipin.com" in not_indexed.by_id("deeprobotics").confirmed_by
     sensetime = not_indexed.by_id("sensetime")
     assert "feishucdn" in sensetime.confirmed_by and "title not retrieved" in sensetime.confirmed_by
@@ -469,3 +471,22 @@ def test_nvidia_is_a_portal_under_the_indexed_companys_own_id(session):
     note = service.get_company_info(session, "nvidia")["no_longer_read"]
     assert note["why"] == "stopped_reading" and "HTTP 429" in note["zh"] and "read_board" in note["en"]
     assert note["portal"]["careers_url"] == e.careers_url
+
+
+def test_rippling_employers_are_portals_under_their_own_ids(session):
+    """2026-12-28 (reports/177): HTTP 403 on 12-21, 12-22 and 12-28. Blocked means stop."""
+    from openhire.seed import all_candidates, sectors
+    seeded = {c.slug for c in all_candidates()}
+    assert not [c for c in all_candidates() if c.vendor == "rippling"]
+    for eid in RIPPLING_1228_IDS:
+        e = not_indexed.by_id(eid)
+        assert eid not in seeded and sectors.sector_of(eid) is None
+        assert e.ats == not_indexed.RIPPLING_REFUSED_ATS and "403" in e.reason and "2026-12-28" in e.reason
+        assert "read_board" not in e.reason, "it refused the maintainer's own computer too"
+        assert e.careers_url.startswith("https://ats.rippling.com/") and EM_DASH not in e.reason + e.reason_zh
+    assert not_indexed.by_id("bonsai-robotics").careers_url == "https://ats.rippling.com/bonsairoboticsmain/jobs"
+    session.add(Company(id="mytra", name="Mytra", ats_vendor="rippling", ats_tenant="mytra",
+                        careers_url="https://ats.rippling.com/mytra/jobs", last_crawled_at=NOW, retired_at=NOW))
+    session.commit()
+    note = service.get_company_info(session, "mytra")["no_longer_read"]
+    assert note["why"] == "stopped_reading" and "403" in note["zh"]

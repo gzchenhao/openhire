@@ -172,6 +172,18 @@ NVIDIA_REFUSED_REASON_ZH = (
     "2026-12-08 和 2026-12-14 两次一条也没读到，而且已经放慢节奏；我们停下，不绕。"
     "求职者自己电脑上的助手仍可以用 read_board 现读"
 )
+RIPPLING_REFUSED_ATS = "Rippling (refuses our reads with HTTP 403)"
+RIPPLING_REFUSED_REASON = (
+    "Rippling's job board answered every read of this employer with HTTP 403 on the weekly "
+    "runs of 2026-12-21 and 2026-12-28 and on 2026-12-22 from the maintainer's own computer, "
+    "after reading normally since 2026-10-30; we stop rather than work around it"
+)
+RIPPLING_REFUSED_REASON_ZH = (
+    "Rippling 的招聘页从 2026-10-30 起一直读得到，2026-12-21 与 2026-12-28 两次每周读取、"
+    "以及 2026-12-22 从维护者自己的电脑读，都回 HTTP 403；我们停下，不绕"
+)
+RIPPLING_REFUSED_VIEW = "Not checked in a browser; Rippling job boards are normally public without logging in."
+RIPPLING_REFUSED_VIEW_ZH = "还没用浏览器核过；Rippling 招聘页通常不登录也能看"
 WORKDAY_REFUSED_VIEW = "Not checked in a browser; Workday career sites are normally public without logging in."
 WORKDAY_REFUSED_VIEW_ZH = "还没用浏览器核过；Workday 招聘页通常不登录也能看"
 DAYEE_ATS = "Dayee wecruit 大易 (hotjob.cn, not yet assessed)"
@@ -829,6 +841,24 @@ NOT_INDEXED: tuple[NotIndexedEmployer, ...] = (
         ats=WORKDAY_REFUSED_ATS, reason=NVIDIA_REFUSED_REASON, reason_zh=NVIDIA_REFUSED_REASON_ZH,
         employer_opt_in=dict(OWN_PAGE_OPT_IN), sector="ai_infra", last_checked="2026-12-14",
         portal_view=WORKDAY_REFUSED_VIEW, portal_view_zh=WORKDAY_REFUSED_VIEW_ZH,
+    ),
+    # 2026-12-28 (reports/177): the four employers on Rippling, under the indexed companies'
+    # own ids, as with NVIDIA above.
+    *(
+        NotIndexedEmployer(
+            id=cid, name=name, aliases=aliases,
+            careers_url=f"https://ats.rippling.com/{slug}/jobs",
+            confirmed_by="read by the seed list from 2026-10-30; refused with HTTP 403 on 12-21, 12-22 and 12-28",
+            ats=RIPPLING_REFUSED_ATS, reason=RIPPLING_REFUSED_REASON, reason_zh=RIPPLING_REFUSED_REASON_ZH,
+            employer_opt_in=dict(OWN_PAGE_OPT_IN), sector=sector, last_checked="2026-12-28",
+            portal_view=RIPPLING_REFUSED_VIEW, portal_view_zh=RIPPLING_REFUSED_VIEW_ZH,
+        )
+        for cid, name, aliases, slug, sector in (
+            ("forterra", "Forterra", ("forterra",), "forterra", "autonomous_driving"),
+            ("foundation-robotics", "Foundation Robotics", ("foundation robotics", "foundation-robotics"), "foundation-robotics", "embodied_ai"),
+            ("mytra", "Mytra", ("mytra",), "mytra", "embodied_ai"),
+            ("bonsai-robotics", "Bonsai Robotics", ("bonsai robotics", "bonsai-robotics"), "bonsairoboticsmain", "embodied_ai"),
+        )
     ),
 )
 

@@ -1532,7 +1532,7 @@ def bootstrap(
         console.out("  · 无账号 · 无登录 · 简历/任何 PII 不参与")
     else:
         console.out("将执行（快照模式）：")
-        console.out("  · 下载一份公开职位数据快照（约 50MB · 仅 jobs/companies · 无任何用户数据）")
+        console.out("  · 下载一份公开职位数据快照（约 55MB · 仅 jobs/companies · 无任何用户数据）")
         if refresh:
             console.out("  · 随后从这台电脑把每家雇主的招聘系统重读一遍（20 分钟以上），把在架与下线状态刷新到此刻")
         else:

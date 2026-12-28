@@ -48,7 +48,7 @@ _BY_SECTOR: dict[str, tuple[str, ...]] = {
         "trunk", "zvision", "motovis", "inceptio", "lixiang", "xiaopeng", "seyond", "blacksesame",
         "outsight", "aerovect", "saronic", "shieldai",
         "semidrive", "baolong", "gpal", "seres",                  # 2026-12-27 census (reports/176)
-        'appliedintuition', 'plusai', 'stackav', 'maymobility', 'avride', 'aeva', 'skydio', 'anduril', 'wing', 'forterra', 'imagry', 'mobileye', 'gatik',
+        'appliedintuition', 'plusai', 'stackav', 'maymobility', 'avride', 'aeva', 'skydio', 'anduril', 'wing', 'imagry', 'mobileye', 'gatik',
     ),
     EMB: (
         "figureai", "agilityrobotics", "skildai", "apptronik", "pathrobotics", "dexterity", "fieldai",
@@ -58,7 +58,7 @@ _BY_SECTOR: dict[str, tuple[str, ...]] = {
         "yijiahe", "paxini", "magiclab", "galbot", "robotera", "fftai", "geekplus", "keenon", "astribot",
         "dhrobotics", "efort",                                    # 2026-12-27 census
         "estun", "palrobotics", "flexion-robotics", "andromeda-robotics", "agile-robots", "robotec-ai",
-        'bostondynamics', 'thebotcompany', 'humanoid', 'robco', 'viam', 'diligentrobotics', 'braincorp', 'serverobotics', 'cocorobotics', 'picklerobot', 'gecko-robotics', 'reflexrobotics', 'tutorintelligence', 'mujin', 'nimblerobotics', 'autostore', 'formic', 'machinalabs', 'bedrock-robotics', 'simberobotics', 'personaai', 'dreame', 'foundation-robotics', 'mytra', 'bonsai-robotics', 'wandelbots', 'franka-robotics', 'mentee-robotics',
+        'bostondynamics', 'thebotcompany', 'humanoid', 'robco', 'viam', 'diligentrobotics', 'braincorp', 'serverobotics', 'cocorobotics', 'picklerobot', 'gecko-robotics', 'reflexrobotics', 'tutorintelligence', 'mujin', 'nimblerobotics', 'autostore', 'formic', 'machinalabs', 'bedrock-robotics', 'simberobotics', 'personaai', 'dreame', 'wandelbots', 'franka-robotics', 'mentee-robotics',
     ),
     AI: (
         "anthropic", "openai", "cohere", "databricks", "scaleai", "togetherai", "nebius",
