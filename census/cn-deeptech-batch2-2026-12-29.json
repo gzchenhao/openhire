@@ -1156,6 +1156,23 @@
   "note": "首页「社会招聘」是一个短链接（jinyuzhineng.com/su/，没有去展开），「校园招聘」指向的旧地址回 404。 读到 66 条，最新一条的发布日是 2026-12-28。"
  },
  {
+  "name_zh": "当升科技",
+  "name_en": "Easpring",
+  "category": "ev_battery",
+  "official_site": "http://www.easpring.com",
+  "careers_url": null,
+  "campus_url": "https://app.mokahr.com/campus-recruitment/easpring/102152",
+  "ats": "moka",
+  "tenant": "easpring/102152",
+  "read_ok": false,
+  "postings": 0,
+  "has_posted_date": null,
+  "complete": false,
+  "error": "non-200 portal",
+  "found_via": "官网首页「加入我们」",
+  "note": "https 连官网证书校验失败，用 http 地址读到首页。官网只链了 Moka 的校招站点，没有找到社招站点。 读取器没读通：non-200 portal（HTTP 404），没有再读第二次。"
+ },
+ {
   "name_zh": "华友钴业",
   "name_en": "Huayou Cobalt",
   "category": "ev_battery",
@@ -1394,6 +1411,23 @@
   "note": "geely.com 首页是英文的 Geely Global，没有招聘链接；/zh 回 HTTP 500。"
  },
  {
+  "name_zh": "奇瑞汽车",
+  "name_en": "Chery",
+  "category": "ev_battery",
+  "official_site": "https://www.chery.cn",
+  "careers_url": "https://chery.zhiye.com/",
+  "campus_url": null,
+  "ats": "beisen",
+  "tenant": "chery",
+  "read_ok": true,
+  "postings": 3299,
+  "has_posted_date": true,
+  "complete": true,
+  "error": null,
+  "found_via": "官网首页「人才招聘」",
+  "note": "读到 3299 条，最新一条的发布日是 2026-12-11。"
+ },
+ {
   "name_zh": "长安汽车",
   "name_en": "Changan",
   "category": "ev_battery",
@@ -1426,6 +1460,23 @@
   "error": null,
   "found_via": "官网首页 Careers",
   "note": "官网默认是英文站，有 Careers 页，页面里没有岗位列表，也没有招聘系统地址。"
+ },
+ {
+  "name_zh": "禾迈股份",
+  "name_en": "Hoymiles",
+  "category": "ev_battery",
+  "official_site": "https://www.hoymiles.com",
+  "careers_url": "https://app.mokahr.com/social-recruitment/hoymiles/148446",
+  "campus_url": null,
+  "ats": "moka",
+  "tenant": "hoymiles/148446",
+  "read_ok": true,
+  "postings": 10,
+  "has_posted_date": true,
+  "complete": true,
+  "error": null,
+  "found_via": "官网首页 Join Us",
+  "note": "读到 10 条，最新一条的发布日是 2024-11-28。"
  },
  {
   "name_zh": "锦浪科技",
@@ -1921,6 +1972,23 @@
   "note": "招贤纳士页在官网自己的站上。"
  },
  {
+  "name_zh": "中望软件",
+  "name_en": "ZWSOFT",
+  "category": "ai_apps",
+  "official_site": "https://www.zwsoft.cn",
+  "careers_url": "https://app.mokahr.com/apply/zwcad/28355",
+  "campus_url": "https://app.mokahr.com/campus-recruitment/zwcad/91960",
+  "ats": "moka",
+  "tenant": "zwcad/28355",
+  "read_ok": true,
+  "postings": 68,
+  "has_posted_date": true,
+  "complete": true,
+  "error": null,
+  "found_via": "官网首页「社会招聘」",
+  "note": "读到 68 条，最新一条的发布日是 2026-12-29。"
+ },
+ {
   "name_zh": "广联达",
   "name_en": "Glodon",
   "category": "ai_apps",
@@ -1936,6 +2004,23 @@
   "error": null,
   "found_via": "https://www.glodon.com/cn",
   "note": "glodon.com 默认跳英文站；/cn 这个地址回 HTTP 404，但页面内容是中文站的导航，里面「加入我们」链到 Moka。 读到 39 条，最新一条的发布日是 2026-12-21。"
+ },
+ {
+  "name_zh": "中控技术",
+  "name_en": "SUPCON",
+  "category": "ai_apps",
+  "official_site": "https://www.supcon.com",
+  "careers_url": "https://app.mokahr.com/apply/supcon/38070",
+  "campus_url": "https://app.mokahr.com/campus-recruitment/supcon/148189",
+  "ats": "moka",
+  "tenant": "supcon/38070",
+  "read_ok": true,
+  "postings": 15,
+  "has_posted_date": true,
+  "complete": true,
+  "error": null,
+  "found_via": "https://www.supcon.com/join",
+  "note": "读到 15 条，最新一条的发布日是 2025-09-09。"
  },
  {
   "name_zh": "和利时",
