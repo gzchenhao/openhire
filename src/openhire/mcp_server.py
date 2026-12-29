@@ -943,8 +943,8 @@ def list_portals(sector: str | None = None) -> dict:
     postings and never invent posting dates for them.
 
     Args:
-        sector: autonomous_driving, embodied_ai or ai_infra (自动驾驶, 具身, 大模型 work
-            too); leave it out for all three.
+        sector: autonomous_driving, embodied_ai, ai_infra, semiconductors, battery, aerospace or
+            finance (自动驾驶, 具身, 大模型, 芯片, 电池, 航天, 金融 work too); leave it out for all.
 
     Returns: PortalDirectory with portals[] (name, careers_url, what a browser shows without
     logging in, why the employer is not indexed, last_checked) and a note on what OpenHire

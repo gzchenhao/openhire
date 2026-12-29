@@ -214,7 +214,7 @@ PORTAL_VIEW_ZH = {
 }
 
 # The three sectors this index covers, and what a seeker types for each.
-SECTORS = ("autonomous_driving", "embodied_ai", "ai_infra", "finance")
+SECTORS = ("autonomous_driving", "embodied_ai", "ai_infra", "semiconductors", "battery", "aerospace", "finance")
 SECTOR_ALIASES = {
     "autonomous_driving": ("autonomous driving", "autonomous_driving", "av", "self-driving", "adas",
                            "自动驾驶", "智驾", "智能驾驶"),
@@ -223,8 +223,12 @@ SECTOR_ALIASES = {
     "ai_infra": ("ai infra", "ai_infra", "ai", "llm", "foundation models", "大模型", "人工智能"),
     "finance": ("finance", "financial services", "banking", "bank", "insurance", "asset management",
                 "hedge fund", "trading", "金融", "银行", "銀行", "保险", "保險", "证券", "證券", "券商", "资管", "基金", "投行"),
+    "semiconductors": ("semiconductors", "semiconductor", "semis", "chips", "chip", "芯片", "半导体", "半導體", "集成电路"),
+    "battery": ("battery", "batteries", "ev battery", "动力电池", "电池", "電池", "锂电", "新能源电池"),
+    "aerospace": ("aerospace", "space", "evtol", "drones", "商业航天", "航天", "低空", "低空经济", "无人机"),
 }
 SECTOR_NAMES_ZH = {"autonomous_driving": "自动驾驶", "embodied_ai": "具身智能", "ai_infra": "AI 基础设施与大模型",
+                   "semiconductors": "芯片与半导体", "battery": "动力电池", "aerospace": "商业航天与低空",
                    "finance": "金融（香港）"}
 
 
@@ -274,6 +278,96 @@ class NotIndexedEmployer:
             "visible_without_login_zh": self.visible_without_login_zh,
             "last_checked": self.last_checked,
         }
+
+
+# --- The two domestic deep tech censuses (2026-12-27 and 2026-12-29, reports/176 and 179) ---
+# A read-only session followed each employer's own site to its careers link and stopped there.
+# What it could not read is registered below, one line an employer, by what stood in the way.
+# Nothing was opened in a browser, and every entry says so.
+CENSUS_NOT_OPENED_VIEW = "Not opened in a browser by us; the address is the one the employer's own site gives."
+CENSUS_NOT_OPENED_VIEW_ZH = "我们没有用浏览器打开核过；地址是雇主官网自己给出的"
+BEISEN_LEGACY_ATS = "Beisen legacy portal 北森旧版门户 (no reader yet)"
+BEISEN_LEGACY_REASON = (
+    "this employer's careers site runs on an older build of the Beisen portal, which answers "
+    "our Beisen reader with a web page instead of the job list; this index has no reader for "
+    "that build yet, so none of its postings are read (the gap is on our side, not the employer's)"
+)
+BEISEN_LEGACY_REASON_ZH = "雇主的招聘站是北森的旧版门户，对我们的北森读取器回的是网页而不是岗位列表；这一版我们还没有读取器（缺口在我们这边，不在雇主）"
+BEISEN_OWN_DOMAIN_ATS = "Beisen portal on the employer's own domain (tenant address not published)"
+BEISEN_OWN_DOMAIN_REASON = (
+    "this employer's careers site is a Beisen portal on the employer's own domain; our Beisen "
+    "reader needs the zhiye.com tenant address, the employer's site does not give one, and we "
+    "do not guess tenant names, so none of its postings are read"
+)
+BEISEN_OWN_DOMAIN_REASON_ZH = "雇主的招聘站是挂在自己域名上的北森门户；我们的北森读取器要用 zhiye.com 的租户地址，雇主官网没有给出，我们不猜租户名，所以不读"
+PLATFORMS_ONLY_ATS = "job platforms only (not the employer's own system)"
+SITE_REFUSED_ATS = "first-party site (refused our client)"
+
+
+def _census_feishu(id, name, aliases, url, sector, day):
+    return NotIndexedEmployer(
+        id=id, name=name, aliases=aliases, careers_url=url,
+        confirmed_by=(f"the employer's own site links to this Feishu Recruitment address "
+                      f"(read-only census, {day}); the portal itself was not opened"),
+        sector=sector, last_checked=day)
+
+
+def _census_dayee(id, name, aliases, url, sector, day):
+    return NotIndexedEmployer(
+        id=id, name=name, aliases=aliases, careers_url=url,
+        confirmed_by=(f"the employer's own site links to this Dayee wecruit address "
+                      f"(read-only census, {day}); the site itself was not opened"),
+        ats=DAYEE_ATS, reason=DAYEE_REASON, reason_zh=DAYEE_REASON_ZH,
+        employer_opt_in=dict(OWN_PAGE_OPT_IN), sector=sector, last_checked=day,
+        portal_view=CENSUS_NOT_OPENED_VIEW, portal_view_zh=CENSUS_NOT_OPENED_VIEW_ZH)
+
+
+def _census_beisen_legacy(id, name, aliases, url, sector, day):
+    return NotIndexedEmployer(
+        id=id, name=name, aliases=aliases, careers_url=url,
+        confirmed_by=(f"the employer's own site links to this Beisen address (read-only census, {day}); "
+                      "one read with our Beisen reader got HTTP 200 with a body that is not JSON"),
+        ats=BEISEN_LEGACY_ATS, reason=BEISEN_LEGACY_REASON, reason_zh=BEISEN_LEGACY_REASON_ZH,
+        employer_opt_in=dict(OWN_PAGE_OPT_IN), sector=sector, last_checked=day,
+        portal_view=CENSUS_NOT_OPENED_VIEW, portal_view_zh=CENSUS_NOT_OPENED_VIEW_ZH)
+
+
+def _census_beisen_own_domain(id, name, aliases, url, sector, day):
+    return NotIndexedEmployer(
+        id=id, name=name, aliases=aliases, careers_url=url,
+        confirmed_by=(f"the employer's own site links to this address, whose pages load Beisen's "
+                      f"portal assets (read-only census, {day}); it was not read"),
+        ats=BEISEN_OWN_DOMAIN_ATS, reason=BEISEN_OWN_DOMAIN_REASON, reason_zh=BEISEN_OWN_DOMAIN_REASON_ZH,
+        employer_opt_in=dict(OWN_PAGE_OPT_IN), sector=sector, last_checked=day,
+        portal_view=CENSUS_NOT_OPENED_VIEW, portal_view_zh=CENSUS_NOT_OPENED_VIEW_ZH)
+
+
+def _census_platforms(id, name, aliases, homepage, sector, day, platforms, platforms_zh):
+    return NotIndexedEmployer(
+        id=id, name=name, aliases=aliases, careers_url=homepage,
+        confirmed_by=(f"the employer's own site sends applicants to {platforms} and lists no "
+                      f"jobs itself (read-only census, {day})"),
+        ats=PLATFORMS_ONLY_ATS,
+        reason=(f"this employer's own site sends applicants to {platforms} and has no job list of "
+                "its own; this index reads employers' own systems and never platforms, so none of "
+                "its postings are here"),
+        reason_zh=f"雇主官网把求职者引到{platforms_zh}，自己没有岗位列表；我们只读雇主自己的系统，不读平台",
+        employer_opt_in=dict(OWN_PAGE_OPT_IN), sector=sector, last_checked=day,
+        portal_view=(f"The link is the employer's homepage; its careers link leads to {platforms}, "
+                     "which decide what they show without a login."),
+        portal_view_zh=f"链接是雇主官网首页；它的招聘入口通到{platforms_zh}，不登录能看到什么由平台决定")
+
+
+def _census_site_refused(id, name, aliases, url, sector, day, status):
+    status_zh = "一个人机验证页" if status == "a bot-check page" else status
+    return NotIndexedEmployer(
+        id=id, name=name, aliases=aliases, careers_url=None,
+        confirmed_by=f"not confirmed: the employer's own website answered our one request with {status} ({day})",
+        ats=SITE_REFUSED_ATS,
+        reason=(f"the employer's own website answered our one request with {status} on {day}, so we "
+                "could not see which system its careers page runs on; we stop rather than work around it"),
+        reason_zh=f"雇主官网对我们的一次请求回了 {status_zh}（{day}），所以没能看到它的招聘页用的是哪个系统；我们停下，不绕",
+        employer_opt_in=dict(OWN_PAGE_OPT_IN), sector=sector, last_checked=day)
 
 
 # Portal roots. Confirmed by <title> on 2026-09-23 unless the entry's confirmed_by says
@@ -860,6 +954,61 @@ NOT_INDEXED: tuple[NotIndexedEmployer, ...] = (
             ("bonsai-robotics", "Bonsai Robotics", ("bonsai robotics", "bonsai-robotics"), "bonsairoboticsmain", "embodied_ai"),
         )
     ),
+    # The two domestic deep tech censuses (reports/176, reports/179): what they could not read.
+    _census_feishu('transfertech', '迁移科技 Transfer Tech', ('transfer tech', '迁移科技'), 'https://transfer.jobs.feishu.cn/index/', 'embodied_ai', '2026-12-27'),
+    _census_feishu('asensing', '导远科技 Asensing', ('asensing', '导远电子', '导远科技'), 'https://asensing.jobs.feishu.cn/index', 'autonomous_driving', '2026-12-27'),
+    _census_feishu('avatr', '阿维塔 AVATR', ('avatr', '阿维塔科技', '阿维塔'), 'https://xcn5vbnquq58.jobs.feishu.cn/index', 'autonomous_driving', '2026-12-27'),
+    _census_feishu('landspace', '蓝箭航天 LandSpace', ('landspace', '蓝箭航天'), 'https://uq1h428xyc.jobs.feishu.cn/index', 'aerospace', '2026-12-27'),
+    _census_feishu('autel-robotics', '道通智能 Autel Robotics', ('autel robotics', '道通智能'), 'https://iwpirwbutbu.jobs.feishu.cn/index', 'aerospace', '2026-12-27'),
+    _census_feishu('01ai', '零一万物 01.AI', ('01.ai', 'lingyiwanwu', '零一万物'), 'https://01ai.jobs.feishu.cn/index/', 'ai_infra', '2026-12-27'),
+    _census_feishu('mobvoi', '出门问问 Mobvoi', ('mobvoi', '出门问问'), 'https://mobvoi.jobs.feishu.cn/index/', 'ai_infra', '2026-12-27'),
+    _census_feishu('dptech', '深势科技 DP Technology', ('dp technology', '深势科技'), 'https://dptechnology.jobs.feishu.cn/index', 'ai_infra', '2026-12-27'),
+    _census_feishu('insta360', '影石创新 Insta360', ('insta360', '影石', '影石创新'), 'https://arashivision.jobs.feishu.cn/socialENG', 'ai_infra', '2026-12-27'),
+    _census_feishu('agilex', '松灵机器人 AgileX Robotics', ('agilex robotics', '松灵', '松灵机器人'), 'https://mammotion.jobs.feishu.cn/AgileX_campus_recruitment', 'embodied_ai', '2026-12-29'),
+    _census_feishu('thundersoft', '中科创达 ThunderSoft', ('thundersoft', '中科创达'), 'https://thundersoft.jobs.feishu.cn/index', 'autonomous_driving', '2026-12-29'),
+    _census_feishu('neolix', '新石器无人车 Neolix', ('neolix', '新石器', '新石器无人车'), 'https://r3c0qt6yjw.jobs.feishu.cn/neolix/', 'autonomous_driving', '2026-12-29'),
+    _census_dayee('goertek', '歌尔股份 Goertek', ('goertek', '歌尔', '歌尔股份'), 'https://wecruit.hotjob.cn/SU63c504500dcad47488051f3c/pb/social.html', 'autonomous_driving', '2026-12-29'),
+    _census_dayee('huayou', '华友钴业 Huayou Cobalt', ('huayou cobalt', '华友钴业'), 'https://wecruit.hotjob.cn/SU6454b39dbef57c46af0e7d3b/pb/index.html', 'battery', '2026-12-29'),
+    _census_dayee('eve-energy', '亿纬锂能 EVE Energy', ('eve energy', '亿纬', '亿纬锂能'), 'https://wecruit.hotjob.cn/SU630487ca0dcad45aa7768a79/pb/social.html', 'battery', '2026-12-27'),
+    _census_dayee('gwm', '长城汽车 Great Wall Motor', ('great wall motor', 'great wall motors', '长城汽车'), 'https://zhaopin.gwm.cn/', 'autonomous_driving', '2026-12-27'),
+    _census_beisen_legacy('smic', '中芯国际 SMIC', ('smic', '中芯国际'), 'https://smics.zhiye.com/social', 'semiconductors', '2026-12-27'),
+    _census_beisen_legacy('eswin', '奕斯伟 ESWIN', ('eswin', '奕斯伟'), 'https://eswin.zhiye.com/socialXpfa', 'semiconductors', '2026-12-27'),
+    _census_beisen_legacy('medbot', '微创机器人 MicroPort MedBot', ('microport medbot', '微创机器人'), 'https://medbot.zhiye.com/Social', 'embodied_ai', '2026-12-29'),
+    _census_beisen_legacy('avic-uas', '中航无人机 AVIC UAS', ('avic uas', '中航无人机'), 'https://avicuas.zhiye.com/', 'aerospace', '2026-12-29'),
+    _census_beisen_legacy('uii', '联影智能 United Imaging Intelligence', ('united imaging intelligence', '联影智能'), 'https://uii-ai.zhiye.com/social/jobs', 'ai_infra', '2026-12-29'),
+    _census_beisen_own_domain('orbbec', '奥比中光 Orbbec', ('orbbec', '奥比中光'), 'https://job.orbbec.com.cn/', 'embodied_ai', '2026-12-27'),
+    _census_beisen_own_domain('arcsoft', '虹软科技 ArcSoft', ('arcsoft', '虹软', '虹软科技'), 'https://career.arcsoft.com.cn/social/jobs', 'ai_infra', '2026-12-27'),
+    _census_platforms('ingenic', '北京君正 Ingenic', ('ingenic', '北京君正'), 'https://www.ingenic.com.cn', 'semiconductors', '2026-12-29', 'Zhaopin, BOSS Zhipin and 51job', '智联招聘、BOSS直聘、前程无忧'),
+    _census_platforms('jcet', '长电科技 JCET', ('jcet', '长电科技'), 'https://www.jcetglobal.com', 'semiconductors', '2026-12-29', 'LinkedIn', '领英职场'),
+    _census_platforms('asr-micro', '翱捷科技 ASR Microelectronics', ('asr microelectronics', '翱捷科技'), 'https://www.asrmicro.com', 'semiconductors', '2026-12-29', '51job', '前程无忧'),
+    _census_platforms('aubo', '遨博智能 AUBO', ('aubo', '遨博', '遨博智能'), 'https://www.aubo-robotics.cn', 'embodied_ai', '2026-12-29', 'Liepin', '猎聘'),
+    _census_platforms('elite-robots', '艾利特机器人 Elite Robots', ('elite robots', '艾利特', '艾利特机器人'), 'https://www.elibot.com', 'embodied_ai', '2026-12-29', 'Liepin', '猎聘'),
+    _census_platforms('gdu', '普宙科技 GDU', ('gdu', '普宙', '普宙科技'), 'https://www.gdu-tech.com', 'aerospace', '2026-12-29', 'BOSS Zhipin', 'BOSS直聘'),
+    _census_platforms('commsat', '九天微星 Commsat', ('commsat', '九天微星'), 'https://www.commsat.cn', 'aerospace', '2026-12-29', 'Zhaopin and Liepin', '智联招聘、猎聘'),
+    _census_platforms('guodian-gaoke', '国电高科 Guodian Gaoke', ('guodian gaoke', '国电高科'), 'https://www.guodiangaoke.com', 'aerospace', '2026-12-29', 'Zhaopin and BOSS Zhipin', '智联招聘、BOSS直聘'),
+    _census_platforms('tuopu', '拓普集团 Tuopu', ('tuopu', '拓普', '拓普集团'), 'https://www.tuopu.com', 'embodied_ai', '2026-12-27', 'Zhaopin', '智联招聘'),
+    _census_site_refused('enflame', '燧原科技 Enflame', ('enflame', '燧原', '燧原科技'), None, 'semiconductors', '2026-12-27', 'HTTP 403'),
+    _census_site_refused('shuanghuan', '双环传动 Shuanghuan Driveline', ('shuanghuan driveline', '双环传动'), None, 'embodied_ai', '2026-12-27', 'HTTP 420'),
+    _census_site_refused('sanhua', '三花智控 Sanhua', ('sanhua', '三花', '三花智控'), None, 'embodied_ai', '2026-12-27', 'HTTP 420'),
+    _census_site_refused('zd-leader', '中大力德 ZD Leader', ('zd leader', '中大力德'), None, 'embodied_ai', '2026-12-27', 'HTTP 403'),
+    _census_site_refused('liangdao', '亮道智能 LiangDao', ('liangdao', '亮道智能'), None, 'autonomous_driving', '2026-12-27', 'HTTP 403'),
+    _census_site_refused('desay-sv', '德赛西威 Desay SV', ('desay sv', 'desay', '德赛西威'), None, 'autonomous_driving', '2026-12-27', 'HTTP 403'),
+    _census_site_refused('hirain', '经纬恒润 HiRain', ('hirain', '经纬恒润'), None, 'autonomous_driving', '2026-12-27', 'HTTP 403'),
+    _census_site_refused('everbright-photonics', '长光华芯 Everbright Photonics', ('everbright photonics', '长光华芯'), None, 'autonomous_driving', '2026-12-27', 'HTTP 403'),
+    _census_site_refused('calb', '中创新航 CALB', ('calb', '中创新航'), None, 'battery', '2026-12-27', 'HTTP 403'),
+    _census_site_refused('amlogic', '晶晨半导体 Amlogic', ('amlogic', '晶晨', '晶晨半导体'), None, 'semiconductors', '2026-12-29', 'HTTP 405'),
+    _census_site_refused('skyverse', '中科飞测 Skyverse', ('skyverse', '中科飞测'), None, 'semiconductors', '2026-12-29', 'HTTP 418'),
+    _census_site_refused('primarius', '概伦电子 Primarius', ('primarius', '概伦电子'), None, 'semiconductors', '2026-12-29', 'HTTP 403'),
+    _census_site_refused('tfme', '通富微电 TFME', ('tfme', '通富微电'), None, 'semiconductors', '2026-12-29', 'HTTP 403'),
+    _census_site_refused('fudan-micro', '复旦微电子 Fudan Microelectronics', ('fudan microelectronics', '复旦微', '复旦微电子'), None, 'semiconductors', '2026-12-29', 'HTTP 420'),
+    _census_site_refused('step-electric', '新时达 STEP', ('step electric', '新时达'), None, 'embodied_ai', '2026-12-29', 'HTTP 403'),
+    _census_site_refused('standard-robots', '斯坦德机器人 Standard Robots', ('standard robots', '斯坦德', '斯坦德机器人'), None, 'embodied_ai', '2026-12-29', 'HTTP 403'),
+    _census_site_refused('youibot', '优艾智合 Youibot', ('youibot', '优艾智合'), None, 'embodied_ai', '2026-12-29', 'a bot-check page'),
+    _census_site_refused('foryou', '华阳集团 Foryou', ('foryou group', '华阳', '华阳集团'), None, 'autonomous_driving', '2026-12-29', 'HTTP 403'),
+    _census_site_refused('zelos', '九识智能 Zelos', ('zelos', '九识', '九识智能'), None, 'autonomous_driving', '2026-12-29', 'HTTP 429'),
+    _census_site_refused('capchem', '新宙邦 Capchem', ('capchem', '新宙邦'), None, 'battery', '2026-12-29', 'HTTP 403'),
+    _census_site_refused('infervision', '推想医疗 Infervision', ('infervision', '推想', '推想医疗'), None, 'ai_infra', '2026-12-29', 'HTTP 403'),
+    _census_site_refused('caxa', '数码大方 CAXA', ('caxa', '数码大方'), None, 'ai_infra', '2026-12-29', 'HTTP 405'),
 )
 
 @dataclass(frozen=True)

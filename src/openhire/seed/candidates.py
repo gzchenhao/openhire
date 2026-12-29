@@ -302,6 +302,21 @@ _BEISEN = [
     ("unisound", "云知声 Unisound"),                      # 34, speech AI
     ("mininglamp", "明略科技 Mininglamp"),                # 19, enterprise AI
     ("intsig", "合合信息 INTSIG"),                        # 21, document AI
+    # 2026-12-29, the second census (reports/179), found and read the same way; zero paid
+    # extraction as above.
+    ("maxscend", "卓胜微 Maxscend"),                      # 292, RF front-end chips
+    ("bestechnic", "恒玄科技 Bestechnic"),                # 30, audio SoCs
+    ("xinje", "信捷电气 Xinje"),                          # 24, PLCs and servo drives
+    ("invt", "英威腾 INVT"),                              # 40, drives and industrial automation
+    ("navinfo102", "四维图新 NavInfo", "navinfo"),        # 23, maps and driving chips
+    ("huace", "华测导航 CHC Navigation", "chcnav"),       # 1, high-precision positioning
+    ("westwell-lab", "西井科技 Westwell", "westwell"),    # 20, autonomous port trucks
+    ("ronbay", "容百科技 Ronbay"),                        # 66, cathode materials
+    ("cosmx", "珠海冠宇 Cosmx"),                          # 121, batteries
+    ("ginlong", "锦浪科技 Ginlong Solis"),                # 67, solar and storage inverters
+    ("shukun", "数坤科技 Shukun"),                        # 17, medical imaging AI
+    ("wondershare", "万兴科技 Wondershare"),              # 34, creative software
+    ("irootech", "树根互联 Rootcloud", "rootcloud"),      # 89, industrial internet
 ]
 
 
@@ -366,6 +381,15 @@ _MOKA = [
     ("geely/94420", "沃飞长空 Aerofugia", "aerofugia"),             # 73, eVTOL
     ("jingtai/2144", "晶泰科技 XtalPi", "xtalpi"),                  # 98, AI for drug and materials discovery
     ("qunhemail/2833", "群核科技 Manycore", "qunhe"),               # 62, spatial AI and design software
+    # 2026-12-29, the second census (reports/179). Allwinner and HollySys link from their own
+    # domains (social.allwinnertech.com, career.hollysys.net); the same org/siteId answers here.
+    ("3peakic/67893", "思瑞浦 3PEAK", "3peak"),                     # 86, analog chips
+    ("allwinnertech/67887", "全志科技 Allwinner", "allwinner"),     # 71, SoCs
+    ("semitronix/140042", "广立微 Semitronix", "semitronix"),       # 108, EDA and yield test
+    ("eqhr/39785", "易控智驾 EACON", "eacon"),                      # 23, autonomous mining trucks
+    ("zwcad/28355", "中望软件 ZWSOFT", "zwsoft"),                   # 68, CAD and CAE software
+    ("glodon/1751", "广联达 Glodon", "glodon"),                     # 39, construction software
+    ("hollysys/1903", "和利时 HollySys", "hollysys"),               # 7, industrial control systems
 ]
 
 # --- NIO 蔚来 (`www.nio.cn/careers/jobs`): a first-party employer mirror, not an ATS ---

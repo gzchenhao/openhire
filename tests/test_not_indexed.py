@@ -69,11 +69,13 @@ FINANCE_1130_IDS = ("citi-hk", "barclays-hk", "fidelity-intl-hk")
 WORKDAY_1214_IDS = ("nvidia",)
 # 2026-12-28 (reports/177): Rippling refused every read of its four employers two weeks running.
 RIPPLING_1228_IDS = ("forterra", "foundation-robotics", "mytra", "bonsai-robotics")
+# 2026-12-27 and 2026-12-29 censuses (reports/176, reports/179): what they could not read.
+CENSUS_IDS = ["transfertech", "asensing", "avatr", "landspace", "autel-robotics", "01ai", "mobvoi", "dptech", "insta360", "agilex", "thundersoft", "neolix", "goertek", "huayou", "eve-energy", "gwm", "smic", "eswin", "medbot", "avic-uas", "uii", "orbbec", "arcsoft", "ingenic", "jcet", "asr-micro", "aubo", "elite-robots", "gdu", "commsat", "guodian-gaoke", "tuopu", "enflame", "shuanghuan", "sanhua", "zd-leader", "liangdao", "desay-sv", "hirain", "everbright-photonics", "calb", "amlogic", "skyverse", "primarius", "tfme", "fudan-micro", "step-electric", "standard-robots", "youibot", "foryou", "zelos", "capchem", "infervision", "caxa"]
 
 
 def test_registry_holds_the_feishu_employers_nio_the_own_page_ones_and_haomo():
     ids = [e.id for e in not_indexed.NOT_INDEXED]
-    assert ids == [*FEISHU_IDS, "nio", *OWN_PAGE_IDS, *OTHER_IDS, *SURVEY_1030_IDS, *SURVEY_1103_IDS, *CEASED_IDS, *FINANCE_1130_IDS, *WORKDAY_1214_IDS, *RIPPLING_1228_IDS]
+    assert ids == [*FEISHU_IDS, "nio", *OWN_PAGE_IDS, *OTHER_IDS, *SURVEY_1030_IDS, *SURVEY_1103_IDS, *CEASED_IDS, *FINANCE_1130_IDS, *WORKDAY_1214_IDS, *RIPPLING_1228_IDS, *CENSUS_IDS]
     assert len(set(ids)) == len(ids)
     for e in not_indexed.NOT_INDEXED:
         assert e.aliases, e.id
@@ -213,7 +215,7 @@ def test_registry_urls_are_the_confirmed_ones_and_say_what_confirmed_them():
     assert "bot-challenge" in not_indexed.by_id("innoviz").reason
     by_title = {e.id for e in not_indexed.NOT_INDEXED if e.confirmed_by == "title"}
     assert by_title == (set(urls) - {"sensetime", "nio", "deeprobotics", "haomo"} - survey_1020 - survey_1021
-                        - set(SURVEY_1030_IDS) - (set(SURVEY_1103_IDS) - {"xpeng-motors"}) - set(FINANCE_1130_IDS) - set(WORKDAY_1214_IDS) - set(RIPPLING_1228_IDS))
+                        - set(SURVEY_1030_IDS) - (set(SURVEY_1103_IDS) - {"xpeng-motors"}) - set(FINANCE_1130_IDS) - set(WORKDAY_1214_IDS) - set(RIPPLING_1228_IDS) - set(CENSUS_IDS))
     assert "zhipin.com" in not_indexed.by_id("deeprobotics").confirmed_by
     sensetime = not_indexed.by_id("sensetime")
     assert "feishucdn" in sensetime.confirmed_by and "title not retrieved" in sensetime.confirmed_by
@@ -490,3 +492,54 @@ def test_rippling_employers_are_portals_under_their_own_ids(session):
     session.commit()
     note = service.get_company_info(session, "mytra")["no_longer_read"]
     assert note["why"] == "stopped_reading" and "403" in note["zh"]
+
+
+def test_census_entries_say_what_stood_in_the_way_and_guess_nothing(session):
+    """reports/179: what the two domestic censuses could not read, one entry an employer.
+    A site that refused our one request has no careers URL here; none claims a browser check
+    or a live read that nobody made; none is in the seed table."""
+    from openhire.seed import all_candidates, sectors
+    seeded = {c.slug for c in all_candidates()}
+    assert len(CENSUS_IDS) == 54
+    kinds = {}
+    for eid in CENSUS_IDS:
+        e = not_indexed.by_id(eid)
+        kinds[e.ats] = kinds.get(e.ats, 0) + 1
+        assert eid not in seeded and sectors.sector_of(eid) is None
+        assert e.sector in not_indexed.SECTORS and e.last_checked in ("2026-12-27", "2026-12-29")
+        assert "census" in e.confirmed_by or "not confirmed" in e.confirmed_by
+        text = e.reason + e.reason_zh + (e.visible_without_login or "") + (e.visible_without_login_zh or "")
+        assert "read_board" not in text and EM_DASH not in text
+        if e.ats == not_indexed.SITE_REFUSED_ATS:
+            assert e.careers_url is None and "we stop rather than work around it" in e.reason and "不绕" in e.reason_zh
+        else:
+            assert e.careers_url.startswith("https://") and e.visible_without_login_zh
+        if e.ats not in (not_indexed.FEISHU_ATS, not_indexed.SITE_REFUSED_ATS):
+            assert "Not opened in a browser" in e.visible_without_login or "homepage" in e.visible_without_login
+    assert kinds == {not_indexed.FEISHU_ATS: 12, not_indexed.DAYEE_ATS: 4, not_indexed.BEISEN_LEGACY_ATS: 5,
+                     not_indexed.BEISEN_OWN_DOMAIN_ATS: 2, not_indexed.PLATFORMS_ONLY_ATS: 9,
+                     not_indexed.SITE_REFUSED_ATS: 22}
+    assert [e.id for e in not_indexed.lookup("德赛西威")] == ["desay-sv"]
+    assert [e.id for e in not_indexed.lookup("SMIC")] == ["smic"]
+    hint = service.known_not_indexed_hint(not_indexed.lookup("经纬恒润"))
+    assert "do not guess one" in hint and "HTTP 403" in hint
+    d = service.list_portals("芯片")
+    assert d["sector"] == "semiconductors" and {"中芯国际 SMIC", "奕斯伟 ESWIN"} <= {p["name"] for p in d["portals"]}
+    assert service.list_portals("航天")["count"] >= 4
+
+
+def test_second_census_seeds_are_labelled_and_free_to_extract():
+    """reports/179: twenty employers read live on 2026-12-29; none goes to a paid extractor."""
+    from openhire.seed import all_candidates, sectors
+    seeded = {c.slug: c for c in all_candidates()}
+    batch = {"maxscend": "semiconductors", "3peak": "semiconductors", "allwinner": "semiconductors",
+             "semitronix": "semiconductors", "bestechnic": "semiconductors", "xinje": "embodied_ai",
+             "invt": "embodied_ai", "navinfo": "autonomous_driving", "chcnav": "autonomous_driving",
+             "eacon": "autonomous_driving", "westwell": "autonomous_driving", "ronbay": "battery",
+             "cosmx": "battery", "shukun": "ai_infra", "ginlong": "other", "zwsoft": "other",
+             "glodon": "other", "hollysys": "other", "wondershare": "other", "rootcloud": "other"}
+    for cid, sector in batch.items():
+        assert seeded[cid].vendor in ("beisen", "moka")
+        assert sectors.sector_of(cid) == sector and sectors.zero_extraction(cid)
+    assert len(seeded) == 272
+    assert seeded["navinfo"].tenant == "navinfo102" and seeded["3peak"].tenant == "3peakic/67893"

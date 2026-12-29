@@ -115,7 +115,7 @@ def test_census_employers_are_never_sent_to_a_paid_extractor():
 
     seeded = {c.slug for c in all_candidates()}
     assert set(sectors.ZERO_EXTRACTION_EMPLOYERS) <= seeded
-    assert len(sectors.ZERO_EXTRACTION_EMPLOYERS) == len(set(sectors.ZERO_EXTRACTION_EMPLOYERS)) == 32
+    assert len(sectors.ZERO_EXTRACTION_EMPLOYERS) == len(set(sectors.ZERO_EXTRACTION_EMPLOYERS)) == 52
     for cid in ("catl", "cxmt", "cambricon", "efort", "seres", "aerofugia", "intsig"):
         assert sectors.zero_extraction(cid), cid
     for cid in ("unitree", "waymo", "anthropic", "kunlunxin"):     # labelled before the census: unchanged

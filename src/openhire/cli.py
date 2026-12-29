@@ -961,7 +961,7 @@ def read_board(
 # --- portals ----------------------------------------------------------------------
 @app.command(name="portals", rich_help_panel=FIND_PANEL)
 def portals(
-    sector: str = typer.Option(None, "--sector", help="autonomous_driving / embodied_ai / ai_infra (自动驾驶 / 具身 / 大模型); all three when left out."),
+    sector: str = typer.Option(None, "--sector", help="autonomous_driving / embodied_ai / ai_infra / semiconductors / battery / aerospace / finance (自动驾驶 / 具身 / 大模型 / 芯片 / 电池 / 航天 / 金融); all when left out."),
     as_json: bool = typer.Option(False, "--json", help="Print the directory as JSON."),
     html_out: str = typer.Option(None, "--html", help="Write the directory as an HTML page to this path (docs/portals.html)."),
 ) -> None:

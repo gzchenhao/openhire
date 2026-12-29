@@ -14,7 +14,7 @@ One label per employer, from what the company makes, the same four words everywh
   aerospace           commercial rockets and satellites, eVTOL and industrial drones
   other               everything else the index carries (cloud software, fintech, consumer)
 
-The first three match not_indexed.SECTORS, so list_portals and search_jobs mean the same thing
+All but `other` match not_indexed.SECTORS, so list_portals and search_jobs mean the same thing
 by a sector. A board the user added on their own machine has no label (sector_of returns None)
 and is left out of a sector search rather than guessed. tests/test_sectors.py keeps every
 seeded employer labelled: a new seed row without a sector here fails the suite.
@@ -48,6 +48,7 @@ _BY_SECTOR: dict[str, tuple[str, ...]] = {
         "trunk", "zvision", "motovis", "inceptio", "lixiang", "xiaopeng", "seyond", "blacksesame",
         "outsight", "aerovect", "saronic", "shieldai",
         "semidrive", "baolong", "gpal", "seres",                  # 2026-12-27 census (reports/176)
+        "navinfo", "chcnav", "westwell", "eacon",                 # 2026-12-29 census (reports/179)
         'appliedintuition', 'plusai', 'stackav', 'maymobility', 'avride', 'aeva', 'skydio', 'anduril', 'wing', 'imagry', 'mobileye', 'gatik',
     ),
     EMB: (
@@ -57,6 +58,7 @@ _BY_SECTOR: dict[str, tuple[str, ...]] = {
         "ubtrobot", "dobot", "jaka", "mechmind", "megarobo", "pudutech", "hairobotics", "siasun",
         "yijiahe", "paxini", "magiclab", "galbot", "robotera", "fftai", "geekplus", "keenon", "astribot",
         "dhrobotics", "efort",                                    # 2026-12-27 census
+        "xinje", "invt",                                          # 2026-12-29 census
         "estun", "palrobotics", "flexion-robotics", "andromeda-robotics", "agile-robots", "robotec-ai",
         'bostondynamics', 'thebotcompany', 'humanoid', 'robco', 'viam', 'diligentrobotics', 'braincorp', 'serverobotics', 'cocorobotics', 'picklerobot', 'gecko-robotics', 'reflexrobotics', 'tutorintelligence', 'mujin', 'nimblerobotics', 'autostore', 'formic', 'machinalabs', 'bedrock-robotics', 'simberobotics', 'personaai', 'dreame', 'wandelbots', 'franka-robotics', 'mentee-robotics',
     ),
@@ -70,9 +72,11 @@ _BY_SECTOR: dict[str, tuple[str, ...]] = {
         "kunlunxin", "biren", "iluvatar", "iflytek", "4paradigm", "smartmore", "uipath",
         "mistral", "browserbase",
         "cambricon", "metax", "intellif", "unisound", "mininglamp", "intsig", "xtalpi", "qunhe",  # 2026-12-27 census
+        "shukun",                                                 # 2026-12-29 census
     ),
-    SEMI: ("gigadevice", "naura", "amec", "empyrean", "cxmt", "ymtc", "rockchip"),
-    BATT: ("catl", "gotion", "sunwoda", "svolt", "farasis", "leadchina", "btr"),
+    SEMI: ("gigadevice", "naura", "amec", "empyrean", "cxmt", "ymtc", "rockchip",
+           "maxscend", "3peak", "allwinner", "semitronix", "bestechnic"),      # 2026-12-29 census
+    BATT: ("catl", "gotion", "sunwoda", "svolt", "farasis", "leadchina", "btr", "ronbay", "cosmx"),
     AERO: ("cas-space", "minospace", "aerofugia", "jouav"),
     OTHER: (
         "datadog", "mongodb", "samsara", "verkada", "brex", "cloudflare", "elastic", "reddit", "affirm",
@@ -82,6 +86,7 @@ _BY_SECTOR: dict[str, tuple[str, ...]] = {
         "cockroachlabs", "webflow", "honeycomb", "starburst", "planetscale", "imply", "netlify",
         "matchgroup", "temporaltechnologies", "clickhouse", "amplitude", "ramp", "linear", "palantir",
         "aift", "lynxanalytics", "atoms",
+        "ginlong", "zwsoft", "glodon", "hollysys", "wondershare", "rootcloud",   # 2026-12-29 census
     ),
 }
 
@@ -91,6 +96,9 @@ _BY_SECTOR: dict[str, tuple[str, ...]] = {
 ZERO_EXTRACTION_EMPLOYERS: tuple[str, ...] = (
     "semidrive", "baolong", "gpal", "seres", "dhrobotics", "efort",
     "cambricon", "metax", "intellif", "unisound", "mininglamp", "intsig", "xtalpi", "qunhe",
+    # 2026-12-29 census (reports/179)
+    "navinfo", "chcnav", "westwell", "eacon", "xinje", "invt", "shukun",
+    "ginlong", "zwsoft", "glodon", "hollysys", "wondershare", "rootcloud",
     *_BY_SECTOR[SEMI], *_BY_SECTOR[BATT], *_BY_SECTOR[AERO],
 )
 
@@ -104,9 +112,6 @@ SECTOR_ALIASES: dict[str, tuple[str, ...]] = {
     **{k: tuple(v) for k, v in _PORTAL_SECTOR_ALIASES.items()},
     FIN: ("finance", "financial services", "banking", "bank", "insurance", "asset management",
           "hedge fund", "trading", "金融", "银行", "銀行", "保险", "保險", "证券", "證券", "券商", "资管", "基金", "投行"),
-    SEMI: ("semiconductors", "semiconductor", "semis", "chips", "chip", "芯片", "半导体", "半導體", "集成电路"),
-    BATT: ("battery", "batteries", "ev battery", "动力电池", "电池", "電池", "锂电", "新能源电池"),
-    AERO: ("aerospace", "space", "evtol", "drones", "商业航天", "航天", "低空", "低空经济", "无人机"),
     OTHER: ("other", "others", "其他", "其它"),
 }
 
