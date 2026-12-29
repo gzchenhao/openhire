@@ -1111,9 +1111,9 @@ _PREFERENCE_BEFORE = re.compile(r"(preferred|ideally|bonus|nice to have|plus)[^�
 # 或相关科技行业产品经理、解决方案架构师、战略规划或售前技术支持经验" is 52 (persona night 2026-11-19
 # read it as no requirement). A number right after "1." or "1.5" is a decimal or a list item,
 # never years on its own: "1.5年" read as 5 (see _strip_list_numbers for the list case).
-_YEARS_ZH = re.compile(r"(?<![\d.．])(\d{1,2})(?:[.．]\d)?\s*(?:[-~～至到]\s*\d{1,2}\s*)?年(?:以上|及以上)?[^。；;，,\n]{0,60}?(?:工作|相关|行业|开发|研发)?经验")
+_YEARS_ZH = re.compile(r"(?<![\d.．])(\d{1,2})(?:[.．]\d)?\s*(?:[-–—－~～〜至到]\s*\d{1,2}\s*)?年(?:以上|及以上)?[^。；;，,\n]{0,60}?(?:工作|相关|行业|开发|研发)?经验")
 _LIST_ITEM = re.compile(r"^\s*(\d{1,2})\s*[.．、)）]", re.M)
-_ITEM_THEN_NUMBER = re.compile(r"^(\s*)(\d{1,2})[.．](?=\d+\s*(?:[-~～至到]\s*\d+\s*)?年)", re.M)
+_ITEM_THEN_NUMBER = re.compile(r"^(\s*)(\d{1,2})[.．](?=\d+\s*(?:[-–—－~～〜至到]\s*\d+\s*)?年)", re.M)
 
 
 def _strip_list_numbers(text: str) -> str:

@@ -537,7 +537,7 @@ def test_the_schema_file_names_the_two_columns():
 # on the slow path (minutes for an entry-level search) until a snapshot is built with the new
 # rules. This test goes red on any edit to pipeline/extract.py, so that the edit is followed
 # by that rebuild and not by a week of slow searches.
-RULES_THE_PUBLIC_SNAPSHOT_WAS_BUILT_WITH = "0626d7ef0cc4"
+RULES_THE_PUBLIC_SNAPSHOT_WAS_BUILT_WITH = "41576f3591e0"
 
 
 def test_a_change_to_the_rule_file_is_followed_by_a_snapshot_refresh():
@@ -548,3 +548,12 @@ def test_a_change_to_the_rule_file_is_followed_by_a_snapshot_refresh():
         "snapshot refresh so the hosted endpoint gets answers for the new rules: "
         "gh api -X POST repos/gzchenhao/openhire/actions/workflows/refresh-snapshot.yml/dispatches -f ref=main"
     )
+
+
+@pytest.mark.parametrize("dash", ["-", "–", "—", "－", "~", "～", "〜", "至", "到"])
+def test_a_chinese_year_range_reads_its_lower_bound_whatever_the_dash(dash):
+    """Local session, 2026-12-29: "3–5 年" with an en dash read as five years; 57 live postings
+    wrote it that way."""
+    from openhire.pipeline.extract import requirements_from_text
+    assert requirements_from_text(None, f"任职要求\n• 3{dash}5 年 toB 产品经理经验")["min_years"] == 3
+    assert requirements_from_text(None, f"3{dash}5年工作经验")["min_years"] == 3

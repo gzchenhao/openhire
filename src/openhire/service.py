@@ -2091,6 +2091,7 @@ def diagnose_empty_search(
                     "moved; they are no longer counted as live. Check the employer's careers page directly, or "
                     "give read_board its current board URL. This says nothing about whether it is hiring."
                 )
+    closed = _recently_closed(session, company, title) if not unknown else []
     return {
         "results": [],
         "matched": 0,
@@ -2101,7 +2102,57 @@ def diagnose_empty_search(
         "suggestions": suggestions,
         "filters_applied": _applied(),
         **({"relax": relax} if relax else {}),
+        **({"recently_closed": closed, "recently_closed_note": dict(RECENTLY_CLOSED_NOTE)} if closed else {}),
     }
+
+
+RECENTLY_CLOSED_MAX = 5
+RECENTLY_CLOSED_NOTE = {
+    "en": (
+        "No live posting matches, but this employer's own system stopped returning the postings "
+        "listed here within the last 30 days. They are taken down, not live. If one of them is "
+        "the posting the user means, call check_posting with its job_id; if several fit and "
+        "nothing tells them apart, say it could not be pinned down. Why a posting came down is "
+        "not known."
+    ),
+    "zh": (
+        "没有匹配的在架岗位，但这家雇主的系统在近 30 天内不再返回这里列出的岗位：它们已下架，不是在架。"
+        "如果其中一条就是用户说的那个岗位，用它的 job_id 调 check_posting；有几条都像又分不出时，"
+        "写明无法确认是哪一条。下架的原因查不到。"
+    ),
+}
+
+
+def _recently_closed(session: Session, company: str | None, title: list[str] | None) -> list[dict]:
+    """Postings of one employer, matching the title asked for, that its system stopped returning
+    in the last 30 days (local session, 2026-12-29: an assistant given a pasted posting searched
+    by company and title, found nothing live and could only say "not in the index", while the
+    index held the row and the day it came down). Only for a search that names both an employer
+    and a title; a range of ix_jobs_company, newest closure first."""
+    terms = [t for t in (title or []) if (t or "").strip()]
+    if not (company or "").strip() or not terms:
+        return []
+    ids = [c.id for c in resolve_company(session, company)]
+    cutoff = verified_cutoff(session)
+    if not ids or cutoff is None:
+        return []
+    rows = session.execute(
+        select(Job.id, Job.title, Job.location, Job.delisted_at, Job.posted_at)
+        .where(Job.company_id.in_(ids), Job.delisted_at.is_not(None), Job.delisted_at >= cutoff)
+        .order_by(Job.delisted_at.desc(), Job.id)
+    ).all()
+    out = []
+    for jid, jtitle, loc, delisted, posted in rows:
+        if not title_matches(jtitle, terms):
+            continue
+        out.append({
+            "job_id": jid, "title": jtitle, "location": loc, "status": "closed",
+            "delisted_on": _aware(delisted).date().isoformat(),
+            "datePosted": _aware(posted).date().isoformat() if posted else None,
+        })
+        if len(out) == RECENTLY_CLOSED_MAX:
+            break
+    return out
 
 
 # A region word in the location filter: nothing an employer writes into a location field.

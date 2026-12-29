@@ -99,3 +99,44 @@ def test_known_company_with_no_match_is_a_different_answer(seeded):
 def test_company_composes_with_other_filters(seeded):
     with session_scope() as s:
         assert service.search_jobs(s, company="unitree", role_family="sales", now=NOW) == []
+
+
+def _closed(s, jid, title, days_ago, cid="unitree"):
+    s.add(Job(
+        id=jid, company_id=cid, title=title, location="杭州", remote_policy="onsite",
+        skills=[], source="beisen", verified_at=NOW - dt.timedelta(days=days_ago + 7),
+        first_seen_at=NOW - dt.timedelta(days=120), posted_at=NOW - dt.timedelta(days=120),
+        delisted_at=NOW - dt.timedelta(days=days_ago),
+        apply_channel=f"https://example.test/{jid}", content_hash=jid,
+    ))
+
+
+def test_an_empty_company_and_title_search_lists_what_came_down_in_the_last_30_days(seeded):
+    """Local session, 2026-12-29: a pasted posting searched by company and title came back
+    "not in the index" although the index held the row and the day it came down."""
+    with session_scope() as s:
+        _closed(s, "unitree:pm-new", "MaaS平台产品经理", 3)
+        _closed(s, "unitree:pm-old", "MaaS平台产品经理", 45)
+        _closed(s, "unitree:other", "销售经理", 2)
+        _closed(s, "waymo:pm", "MaaS平台产品经理", 2, cid="waymo")
+        s.flush()
+        out = service.diagnose_empty_search(s, company="宇树", title=["MaaS平台产品经理"])
+        assert out["results"] == [] and out["status"] == "no_match"
+        assert [r["job_id"] for r in out["recently_closed"]] == ["unitree:pm-new"]
+        row = out["recently_closed"][0]
+        assert row["status"] == "closed" and row["delisted_on"] == "2026-09-11" and row["datePosted"] == "2026-05-17"
+        note = out["recently_closed_note"]
+        assert "check_posting" in note["en"] and "已下架" in note["zh"] and "—" not in note["en"] + note["zh"]
+        # Only for a search that names an employer and a title; never a guess across employers.
+        assert "recently_closed" not in service.diagnose_empty_search(s, title=["MaaS平台产品经理"])
+        assert "recently_closed" not in service.diagnose_empty_search(s, company="宇树", skills=["cobol"])
+        assert "recently_closed" not in service.diagnose_empty_search(s, company="宇树", title=["不存在的岗位"])
+
+
+def test_recently_closed_is_capped_and_newest_first(seeded):
+    with session_scope() as s:
+        for i in range(8):
+            _closed(s, f"unitree:c{i}", "MaaS平台产品经理", i + 1)
+        s.flush()
+        got = service.diagnose_empty_search(s, company="unitree", title=["MaaS"])["recently_closed"]
+        assert [r["job_id"] for r in got] == [f"unitree:c{i}" for i in range(service.RECENTLY_CLOSED_MAX)]

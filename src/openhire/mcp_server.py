@@ -319,6 +319,10 @@ def search_jobs(
             unknown also drops a title that names no level when its text asks for three years
             or more. An empty result's `relax` says how many rows each filter alone hides, and
             how many of those name no level in the title.
+            An empty result of a search by `company` and `title` may carry `recently_closed`:
+            that employer's postings with that title its system stopped returning in the last
+            30 days (job_id, delisted_on). They are taken down, not live: say so, and call
+            check_posting on the one the user means.
         sector: only employers in one sector: autonomous_driving (自动驾驶 / 智驾, including
             the lidar, chip and truck companies built for it), embodied_ai (具身 / 机器人),
             ai_infra (大模型 / AI labs, AI chips, AI tools), semiconductors (芯片 / 半导体: memory,
