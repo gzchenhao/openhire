@@ -382,3 +382,21 @@ def test_copy_counter_routes(client, tmp_path, monkeypatch):
     assert client.post("/c/copy?k=nobody").status_code == 204  # dropped, same answer
     counts = client.get("/c/counts").json()
     assert list(counts.values()) == [{"deepseek": 1}]
+
+
+def test_cors_allows_browser_clients(client):
+    """Browser-based MCP clients need a CORS preflight for /mcp and a single origin header."""
+    origin = "https://example.com"
+    preflight = client.options("/mcp", headers={
+        "Origin": origin,
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "content-type, mcp-protocol-version",
+    })
+    assert preflight.status_code == 200
+    assert preflight.headers["access-control-allow-origin"] == "*"
+    assert "POST" in preflight.headers["access-control-allow-methods"]
+    assert "mcp-protocol-version" in preflight.headers["access-control-allow-headers"].lower()
+
+    counts = client.get("/c/counts", headers={"Origin": origin})
+    assert counts.status_code == 200
+    assert counts.headers.get_list("access-control-allow-origin") == ["*"]

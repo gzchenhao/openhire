@@ -365,6 +365,7 @@ def build_app(mcp, per_ip: int | None = None, total: int | None = None):
     if _APP is not None:
         return _APP
     import anyio
+    from starlette.middleware.cors import CORSMiddleware
     from starlette.requests import Request
     from starlette.responses import HTMLResponse, JSONResponse
 
@@ -424,8 +425,7 @@ def build_app(mcp, per_ip: int | None = None, total: int | None = None):
             from .check_company_feed import build, dumps
 
             return Response(dumps(build(page_html("check-company.html"))),
-                            media_type="application/json; charset=utf-8",
-                            headers={"Access-Control-Allow-Origin": "*"})
+                            media_type="application/json; charset=utf-8")
 
         # The portal directory, rendered from the registry (the same page as docs/portals.html).
         @mcp.custom_route("/portals", methods=["GET"], include_in_schema=False)
@@ -440,11 +440,11 @@ def build_app(mcp, per_ip: int | None = None, total: int | None = None):
             from starlette.responses import Response
 
             count_copy(request.query_params.get("k"))
-            return Response(status_code=204, headers={"Access-Control-Allow-Origin": "*"})
+            return Response(status_code=204)
 
         @mcp.custom_route("/c/counts", methods=["GET"], include_in_schema=False)
         async def _copy_counts(_: Request):
-            return JSONResponse(copy_counts(), headers={"Access-Control-Allow-Origin": "*"})
+            return JSONResponse(copy_counts())
 
         _ROUTES_REGISTERED = True
 
@@ -452,10 +452,16 @@ def build_app(mcp, per_ip: int | None = None, total: int | None = None):
         mcp._mcp_server.instructions = (mcp._mcp_server.instructions or "") + NOTICE
     mcp.settings.stateless_http = True
     inner = mcp.streamable_http_app()
-    _APP = RateLimit(
-        inner,
-        per_ip=per_ip or int(os.environ.get("OPENHIRE_HOSTED_RATE_PER_IP", "300")),
-        total=total or int(os.environ.get("OPENHIRE_HOSTED_RATE_TOTAL", "3000")),
+    _APP = CORSMiddleware(
+        RateLimit(
+            inner,
+            per_ip=per_ip or int(os.environ.get("OPENHIRE_HOSTED_RATE_PER_IP", "300")),
+            total=total or int(os.environ.get("OPENHIRE_HOSTED_RATE_TOTAL", "3000")),
+        ),
+        allow_origins=["*"],
+        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+        allow_headers=["*"],
+        expose_headers=["Mcp-Session-Id"],
     )
     return _APP
 
