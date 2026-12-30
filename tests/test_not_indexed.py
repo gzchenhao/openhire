@@ -535,11 +535,11 @@ def test_second_census_seeds_are_labelled_and_free_to_extract():
     batch = {"maxscend": "semiconductors", "3peak": "semiconductors", "allwinner": "semiconductors",
              "semitronix": "semiconductors", "bestechnic": "semiconductors", "xinje": "embodied_ai",
              "invt": "embodied_ai", "navinfo": "autonomous_driving", "chcnav": "autonomous_driving",
-             "eacon": "autonomous_driving", "westwell": "autonomous_driving", "ronbay": "battery",
+             "eacon": "autonomous_driving", "westwell": "autonomous_driving", "chery": "autonomous_driving", "ronbay": "battery",
              "cosmx": "battery", "shukun": "ai_infra", "ginlong": "other", "zwsoft": "other",
              "glodon": "other", "hollysys": "other", "wondershare": "other", "rootcloud": "other"}
     for cid, sector in batch.items():
         assert seeded[cid].vendor in ("beisen", "moka")
         assert sectors.sector_of(cid) == sector and sectors.zero_extraction(cid)
-    assert len(seeded) == 272
+    assert len(seeded) == 273
     assert seeded["navinfo"].tenant == "navinfo102" and seeded["3peak"].tenant == "3peakic/67893"

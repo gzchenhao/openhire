@@ -48,7 +48,7 @@ _BY_SECTOR: dict[str, tuple[str, ...]] = {
         "trunk", "zvision", "motovis", "inceptio", "lixiang", "xiaopeng", "seyond", "blacksesame",
         "outsight", "aerovect", "saronic", "shieldai",
         "semidrive", "baolong", "gpal", "seres",                  # 2026-12-27 census (reports/176)
-        "navinfo", "chcnav", "westwell", "eacon",                 # 2026-12-29 census (reports/179)
+        "navinfo", "chcnav", "westwell", "eacon", "chery",        # 2026-12-29 census (reports/179)
         'appliedintuition', 'plusai', 'stackav', 'maymobility', 'avride', 'aeva', 'skydio', 'anduril', 'wing', 'imagry', 'mobileye', 'gatik',
     ),
     EMB: (
@@ -97,7 +97,7 @@ ZERO_EXTRACTION_EMPLOYERS: tuple[str, ...] = (
     "semidrive", "baolong", "gpal", "seres", "dhrobotics", "efort",
     "cambricon", "metax", "intellif", "unisound", "mininglamp", "intsig", "xtalpi", "qunhe",
     # 2026-12-29 census (reports/179)
-    "navinfo", "chcnav", "westwell", "eacon", "xinje", "invt", "shukun",
+    "navinfo", "chcnav", "westwell", "eacon", "chery", "xinje", "invt", "shukun",
     "ginlong", "zwsoft", "glodon", "hollysys", "wondershare", "rootcloud",
     *_BY_SECTOR[SEMI], *_BY_SECTOR[BATT], *_BY_SECTOR[AERO],
 )

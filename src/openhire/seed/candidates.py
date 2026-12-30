@@ -317,6 +317,9 @@ _BEISEN = [
     ("shukun", "数坤科技 Shukun"),                        # 17, medical imaging AI
     ("wondershare", "万兴科技 Wondershare"),              # 34, creative software
     ("irootech", "树根互联 Rootcloud", "rootcloud"),      # 89, industrial internet
+    # 2026-12-30: read through in the second census and held back for its size (a tenth of
+    # the index); Howard said to take it. A carmaker, labelled like SERES.
+    ("chery", "奇瑞汽车 Chery"),                          # 3299, cars
 ]
 
 
