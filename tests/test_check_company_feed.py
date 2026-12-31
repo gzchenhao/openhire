@@ -87,7 +87,7 @@ def test_hosted_endpoint_serves_the_same_feed():
 
     from openhire.mcp_server import mcp
 
-    r = TestClient(hosted.build_app(mcp)).get("/check-company.json")
+    r = TestClient(hosted.build_app(mcp)).get("/check-company.json", headers={"Origin": "https://example.com"})
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/json")
     assert r.headers["access-control-allow-origin"] == "*"
     assert r.text == DOCS_FEED.read_text(encoding="utf-8")

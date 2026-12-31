@@ -1,0 +1,22 @@
+# Runs the full suite on every pull request, so an outside contributor sees what a change
+# breaks before a maintainer does. No secrets: a fork's run gets a read-only token and
+# nothing else, and this file never checks out with write access.
+name: PR tests
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Full test suite
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+          python -m pytest -q
