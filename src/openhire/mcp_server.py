@@ -33,7 +33,7 @@ mcp = FastMCP(
         "sites): employers in AI infra, autonomous driving and embodied AI (the live count is "
         "in docs/numbers.json), every "
         "posting with the employer's own posting date where its ATS reports one, otherwise "
-        "the day this index first saw it (flagged date_signal), plus days_open, a "
+        "the day this index first saw it (flagged date_signal), plus days_open (days since that date: say \"N days since posting\", never \"open for N days\", and for a closed posting give the last day it was returned and the day the index found it gone, not a takedown date), a "
         "ghost_score and a direct apply link; role_family \"hr\" holds recruiting, HRBP and people "
         "roles, so a recruiter can search their own market. A résumé or any "
         "PII NEVER transits this server — only an anonymous fingerprint (for a new user pass "

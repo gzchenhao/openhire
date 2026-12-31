@@ -54,8 +54,8 @@ def test_employer_date_row_reads_as_a_sentence(db):
     r = _row(db, "acme:1")
     assert r["date_source"] == "employer_ats"
     zh, en = r["dates_in_words"]["zh"], r["dates_in_words"]["en"]
-    assert zh == "雇主发布日期 2026-09-23，在架 35 天；最近核验 2026-10-28，雇主系统当天仍返回这条岗位。"
-    assert en.startswith("Employer posting date 2026-09-23, open 35 days; last verified 2026-10-28")
+    assert zh == "雇主发布日期 2026-09-23，距今 35 天；最近核验 2026-10-28，雇主系统当天仍返回这条岗位。"
+    assert en.startswith("Employer posting date 2026-09-23, 35 days ago; last verified 2026-10-28")
     assert r["check_before_apply"] == []            # nothing stood out: dated, paid, onsite, trusted link
 
 
@@ -63,8 +63,8 @@ def test_no_employer_date_says_first_seen_and_a_lower_bound(db):
     r = _row(db, "lixiang:3")
     assert r["date_source"] == "index_first_seen" and r["date_signal"] == "not_reported_by_ats"
     zh = r["dates_in_words"]["zh"]
-    assert "雇主系统没有提供发布日期" in zh and "本工具首次发现日期 2026-09-18" in zh and "在架至少 40 天" in zh
-    assert "at least 40 days" in r["dates_in_words"]["en"]
+    assert "雇主系统没有提供发布日期" in zh and "本工具首次发现日期 2026-09-18" in zh and "距今 40 天，实际发布更早" in zh
+    assert "40 days ago, and it was posted earlier than that" in r["dates_in_words"]["en"]
     codes = [c["code"] for c in r["check_before_apply"]]
     assert codes == ["no_employer_date", "salary_not_stated"]
 
@@ -72,7 +72,7 @@ def test_no_employer_date_says_first_seen_and_a_lower_bound(db):
 def test_long_open_rows_get_the_confirm_first_line_and_nothing_stronger(db):
     r = _row(db, "acme:2")
     assert r["days_open"] == 120
-    assert "在架较久，投递前建议先确认仍在招" in r["dates_in_words"]["zh"]
+    assert "发布已久，投递前建议先确认仍在招" in r["dates_in_words"]["zh"]
     assert "worth confirming it is still being filled" in r["dates_in_words"]["en"]
     assert [c["code"] for c in r["check_before_apply"]] == ["open_over_90d", "salary_not_stated"]
     blob = (r["dates_in_words"]["zh"] + r["dates_in_words"]["en"] + str(r["check_before_apply"])).lower()
@@ -177,3 +177,26 @@ def test_persona_round_2026_10_30_fixes(db):
     out = service.diagnose_empty_search(db, title=["perception"], location="Atlantis", seniority=["management"])
     assert out["status"] == "unknown_location" and "地点" in out["headline"]["zh"]
     assert out["filters_applied"]["location"] == "Atlantis" and out["filters_applied"]["seniority"] == ["management"]
+
+
+def test_no_sentence_calls_the_day_count_time_on_the_board(db):
+    """The count is days since the posting date. Nobody read the board on the days between two
+    readings, so no sentence may call it "open N days" / "在架 N 天" (ASu-skills PR 194 review,
+    2026-12-30). The field name days_open is protocol and stays."""
+    import re
+    for jid in ("acme:1", "acme:2", "lixiang:3"):
+        r = _row(db, jid)
+        text = " ".join([r["dates_in_words"]["zh"], r["dates_in_words"]["en"]]
+                        + [c["zh"] + " " + c["en"] for c in r["check_before_apply"]])
+        assert not re.search(r"在架(至少)? ?\d+ 天|[Oo]pen (at least )?\d+ days|been open", text), text
+
+
+def test_a_closed_posting_says_two_readings_not_a_takedown_date():
+    """Known: the last reading that returned it and the first that did not. Not known: the day
+    the employer took it down."""
+    import datetime as dt
+    w = service.dates_in_words(dt.date(2026, 8, 27), 116, "employer_ats", dt.date(2026, 12, 15),
+                               delisted_day=dt.date(2026, 12, 21))
+    assert "最后一次读到是 2026-12-15" in w["zh"] and "本索引 2026-12-21 发现雇主系统不再返回" in w["zh"]
+    assert "具体哪天撤下的不知道" in w["zh"] and "the day it was taken down is not known" in w["en"]
+    assert "于 2026-12-21" not in w["zh"] and "taken down on" not in w["en"]

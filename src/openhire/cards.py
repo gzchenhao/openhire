@@ -232,9 +232,9 @@ def _lines(check: dict, lang: str) -> list[tuple[str, list[str]]]:
     a = check.get("among_this_employers_postings")
     if a:
         s2.append(
-            f"这家公司在架 {a['live_postings']} 条，在架天数中位 {a['median_days_open']} 天；这一条比其中 {a['open_longer_than_pct']}% 的岗位挂得久。"
+            f"这家公司在架 {a['live_postings']} 条，发布日期距今的天数中位 {a['median_days_open']} 天；这一条比其中 {a['open_longer_than_pct']}% 的岗位发布得早。"
             if zh else
-            f"This employer has {a['live_postings']} live postings, median {a['median_days_open']} days open; this one has been up longer than {a['open_longer_than_pct']}% of them.")
+            f"This employer has {a['live_postings']} live postings, median {a['median_days_open']} days since posting; this one was posted earlier than {a['open_longer_than_pct']}% of them.")
     if d.get("relist_count"):
         s2.append(f"雇主重新发布过 {d['relist_count']} 次。" if zh else f"The employer has republished it {d['relist_count']} time(s).")
     if check.get("employer_correction"):
@@ -382,9 +382,9 @@ def _strip(check: dict, lang: str) -> str:
         ("状态" if zh else "Status", _STATUS[check["status"]][lang],
          "" if _status_label(check, lang) == _STATUS[check["status"]][lang]
          else (f"截至 {d['verified_at'][:10]}" if zh else f"as of {d['verified_at'][:10]}")),
-        ("在架" if zh else "Days up",
+        ("距发布" if zh else "Since posting",
          (("至少 " if zh else "at least ") if floor else "") + (f"{d['days_open']} 天" if zh else f"{d['days_open']} days") if d.get("days_open") is not None else "?",
-         ("从首次发现算起" if zh else "since first seen") if floor else ("雇主发布日期" if zh else "employer's own date")),
+         ("从首次发现算起" if zh else "since first seen") if floor else ("按雇主发布日期算" if zh else "from the employer's own date")),
         ("公司近 30 天" if zh else "Employer, 30 days",
          (f"新发 {tr['new_last_30d']} · 下架 {tr['delisted_last_30d']}" if zh else f"{tr['new_last_30d']} new · {tr['delisted_last_30d']} closed") if tr else "?",
          ("雇主系统里的数" if zh else "from its own system")),

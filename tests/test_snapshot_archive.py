@@ -334,7 +334,8 @@ def test_a_closed_posting_was_open_until_it_closed_not_until_today(from_snapshot
     today it read "open 300 days" beside "closed"."""
     out = service.get_job(from_snapshot, "acme:closed-200d", now=NEWEST)
     assert out["days_open"] == 100
-    assert "在架 100 天" in out["dates_in_words"]["zh"] and "open 100 days" in out["dates_in_words"]["en"]
+    zh, en = out["dates_in_words"]["zh"], out["dates_in_words"]["en"]
+    assert "相隔 100 天" in zh and "100 days from that date" in en
     live = service.get_job(from_snapshot, "acme:live", now=NEWEST)
     assert live["days_open"] == 300, "a live posting is counted to today, as before"
 

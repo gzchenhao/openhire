@@ -691,25 +691,39 @@ def dates_in_words(posted_day: dt.date | None, days_open: int | None, source: st
     if delisted_day is not None:
         # A closed row said "still returned it" next to status closed (get_job, persona night
         # 2026-11-22): the last sighting is history, the removal is the news.
+        # What is known is two readings: the last one that returned the posting and the
+        # first one that did not. The day the employer took it down lies between them and
+        # is not known (ASu-skills PR 194 review, 2026-12-30).
         d = delisted_day.isoformat()
-        v_zh = f"；雇主系统 {d} 起不再返回这条岗位（已下架）"
-        v_en = f"; the employer's system stopped returning it on {d} (closed)"
-    if source == "index_first_seen":
-        zh = f"雇主系统没有提供发布日期；本工具首次发现日期 {p}，在架至少 {days_open} 天{v_zh}。"
-        en = (f"The employer's system reports no posting date; this index first saw the posting on {p}, "
-              f"so it has been open at least {days_open} days{v_en}.")
-    elif source == "employer_self_reported":
-        zh = f"雇主自报发布日期 {p}（雇主自己填写的，不是系统记录），在架 {days_open} 天{v_zh}。"
-        en = f"Posting date {p} as reported by the employer itself (typed in, not system-recorded), open {days_open} days{v_en}."
-    elif source == "board_live":
-        zh = f"招聘页自己标的发布日期 {p}，在架 {days_open} 天；本次是现读，不是索引记录。"
-        en = f"Posting date {p} as the employer's board shows it, open {days_open} days; read live just now, not from the index."
+        seen_zh = f"最后一次读到是 {verified_day.isoformat()}，" if verified_day else ""
+        seen_en = f"last returned on {verified_day.isoformat()}; " if verified_day else ""
+        v_zh = f"；{seen_zh}本索引 {d} 发现雇主系统不再返回这条岗位（已下架，具体哪天撤下的不知道）"
+        v_en = (f"; {seen_en}this index found on {d} that the employer's system no longer returned it "
+                "(closed; the day it was taken down is not known)")
+    # A count of days since the posting date, never "open N days": nobody watched the posting
+    # on the days between readings, so the count cannot say it was up the whole time.
+    if delisted_day is not None:
+        n_zh = f"从这个日期到发现它不再返回相隔 {days_open} 天"
+        n_en = f"{days_open} days from that date to the reading that found it gone"
     else:
-        zh = f"雇主发布日期 {p}，在架 {days_open} 天{v_zh}。"
-        en = f"Employer posting date {p}, open {days_open} days{v_en}."
+        n_zh = f"距今 {days_open} 天"
+        n_en = f"{days_open} days ago"
+    if source == "index_first_seen":
+        zh = f"雇主系统没有提供发布日期；本工具首次发现日期 {p}，{n_zh}，实际发布更早{v_zh}。"
+        en = (f"The employer's system reports no posting date; this index first saw the posting on {p}, "
+              f"{n_en}, and it was posted earlier than that{v_en}.")
+    elif source == "employer_self_reported":
+        zh = f"雇主自报发布日期 {p}（雇主自己填写的，不是系统记录），{n_zh}{v_zh}。"
+        en = f"Posting date {p} as reported by the employer itself (typed in, not system-recorded), {n_en}{v_en}."
+    elif source == "board_live":
+        zh = f"招聘页自己标的发布日期 {p}，距今 {days_open} 天；本次是现读，不是索引记录。"
+        en = f"Posting date {p} as the employer's board shows it, {days_open} days ago; read live just now, not from the index."
+    else:
+        zh = f"雇主发布日期 {p}，{n_zh}{v_zh}。"
+        en = f"Employer posting date {p}, {n_en}{v_en}."
     if correction and correction.get("date_semantics") == "requisition_created":
-        zh += "雇主说明这个日期是内部立项日，不是上线日，所以在架天数会偏大。"
-        en += " The employer says this date is when the requisition was opened internally, not when it went live, so days open overstates."
+        zh += "雇主说明这个日期是内部立项日，不是上线日，所以天数会偏大。"
+        en += " The employer says this date is when the requisition was opened internally, not when it went live, so the day count overstates."
     if updated_day is not None and updated_day != posted_day:
         # The sentence refresh_index already carries, now on the row itself: an assistant read
         # days_since_update as "someone edited this recently" (persona test, 2026-11-03).
@@ -717,8 +731,8 @@ def dates_in_words(posted_day: dt.date | None, days_open: int | None, source: st
         zh += f"雇主系统最后保存于 {u}，保存不等于内容有改动。"
         en += f" The employer's system last saved it on {u}; saved does not mean edited."
     if days_open > LONG_OPEN_DAYS and delisted_day is None:
-        zh += "在架较久，投递前建议先确认仍在招。"
-        en += " Open for a while now; worth confirming it is still being filled before you apply."
+        zh += "发布已久，投递前建议先确认仍在招。"
+        en += " Posted a while ago; worth confirming it is still being filled before you apply."
     return {"zh": zh, "en": en}
 
 
@@ -761,16 +775,16 @@ def check_before_apply(*, date_source: str, days_open: int | None, salary_stated
     out: list[dict] = []
     if date_source == "index_first_seen":
         out.append({"code": "no_employer_date",
-                    "zh": "雇主系统没有提供发布日期，在架天数是从本工具首次发现算起的下限。",
-                    "en": "The employer's system reports no posting date; days open counts from when this index first saw it, a lower bound."})
+                    "zh": "雇主系统没有提供发布日期，天数是从本工具首次发现算起的，实际发布更早。",
+                    "en": "The employer's system reports no posting date; the day count runs from when this index first saw it, and the posting is older than that."})
     elif date_source == "employer_self_reported":
         out.append({"code": "self_reported_date",
                     "zh": "发布日期是雇主自己填写的，不是系统记录。",
                     "en": "The posting date was typed in by the employer, not recorded by a system."})
     if days_open is not None and days_open > LONG_OPEN_DAYS:
         out.append({"code": "open_over_90d",
-                    "zh": f"在架 {days_open} 天，投递前先确认仍在招。",
-                    "en": f"Open {days_open} days; confirm it is still being filled before applying."})
+                    "zh": f"发布日期距今 {days_open} 天，投递前先确认仍在招。",
+                    "en": f"Posted {days_open} days ago; confirm it is still being filled before applying."})
     if not salary_stated:
         if salary_note == "ats_range_below_plausible_floor":
             # The employer DID publish figures; we declined to show them as annual or monthly
@@ -844,10 +858,10 @@ def text_not_kept(job: Job) -> dict | None:
         "kept_days": TEXT_KEPT_DAYS,
         "closed_on": closed,
         "archive_url": config.ARCHIVE_URL,
-        "zh": (f"这条岗位已于 {closed} 下架。公开索引只把已下架岗位的全文留 {TEXT_KEPT_DAYS} 天，所以这里没有它的正文；"
+        "zh": (f"这条岗位已下架（本索引 {closed} 发现雇主系统不再返回它）。公开索引只把已下架岗位的全文留 {TEXT_KEPT_DAYS} 天，所以这里没有它的正文；"
                "标题、日期、薪资和当时从正文读出的技能标签都还在。学历、年限、签证这几项要从正文读，"
                f"现在是空的，原因是正文不在，不是启事没写。当时的全文在归档文件里：{config.ARCHIVE_URL}"),
-        "en": (f"This posting was taken down on {closed}. The public index keeps the full text of a closed "
+        "en": (f"This posting is closed (this index found on {closed} that the employer's system no longer returned it). The public index keeps the full text of a closed "
                f"posting for {TEXT_KEPT_DAYS} days, so its text is not in this index; the title, the dates, the pay "
                "and the skills read from the text at the time are. Degree, years and visa are read from the "
                "text, and they are empty here because the text is absent, not because the posting was "
@@ -1778,8 +1792,13 @@ def get_job(session: Session, job_id: str, now: dt.datetime | None = None,
     verified = _aware(job.verified_at) if job.verified_at is not None else None
     if job.delisted_at is not None:
         status = "closed"
-        words = {"zh": f"这条已于 {_aware(job.delisted_at).date().isoformat()} 从雇主系统下架，不要当作在招岗位推荐。",
-                 "en": f"Taken down from the employer's system on {_aware(job.delisted_at).date().isoformat()}; do not offer it as an opening."}
+        found = _aware(job.delisted_at).date().isoformat()
+        seen = verified.date().isoformat() if verified is not None else None
+        words = {"zh": (f"已下架：{f'最后一次读到是 {seen}，' if seen else ''}本索引 {found} 发现雇主系统不再返回这条岗位，"
+                        "具体哪天撤下的不知道，本次查询没有重新去读。不要当作在招岗位推荐。"),
+                 "en": (f"Closed: {f'last returned on {seen}; ' if seen else ''}this index found on {found} that the employer's "
+                        "system no longer returned it. The day it was taken down is not known, and this call did not "
+                        "read the board again. Do not offer it as an opening.")}
     elif cutoff is not None and verified is not None and verified < cutoff:
         status = "not_verified_recently"
         words = {"zh": "雇主系统超过 30 天没返回过这条，现在还在不在说不准；投之前用 refresh_index 现读一次。",
@@ -4036,11 +4055,11 @@ def check_applications(
             en = "The employer's system has not returned this posting for 30 days; it is probably no longer open, but we cannot confirm it."
         else:
             status = "open"
-            age = f"已在架 {(now - posted).days} 天" if posted else "雇主没标发布日期"
+            age = f"发布日期距今 {(now - posted).days} 天" if posted else "雇主没标发布日期"
             touched = "，你记下之后雇主改动过它" if (updated and since and updated > since) else ""
             as_of = _aware(job.verified_at).date().isoformat()
             zh = f"截至 {as_of} 还在雇主系统上（{age}{touched}）。还在架不代表会回复，只说明到那天岗位没撤。"
-            en = (f"Still on the employer's system as of {as_of} ({f'open {(now - posted).days} days' if posted else 'no posting date from the employer'}"
+            en = (f"Still on the employer's system as of {as_of} ({f'posted {(now - posted).days} days ago' if posted else 'no posting date from the employer'}"
                   f"{'; the employer edited it after you noted it' if touched else ''}). Live does not mean a reply is coming, only that the posting had not been withdrawn by then.")
         counts[status] += 1
         items.append({
