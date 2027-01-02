@@ -200,3 +200,15 @@ def test_a_closed_posting_says_two_readings_not_a_takedown_date():
     assert "最后一次读到是 2026-12-15" in w["zh"] and "本索引 2026-12-21 发现雇主系统不再返回" in w["zh"]
     assert "具体哪天撤下的不知道" in w["zh"] and "the day it was taken down is not known" in w["en"]
     assert "于 2026-12-21" not in w["zh"] and "taken down on" not in w["en"]
+
+
+def test_the_day_count_is_named_after_whose_date_it_counts_from():
+    """Where the employer's system gives no date the count starts at the day the
+    index first saw the posting, and the guidance has to say so."""
+    from pathlib import Path
+    from openhire import mcp_server
+    page = (Path(__file__).resolve().parent.parent / "docs" / "integrate.md").read_text(encoding="utf-8")
+    assert "N days since the index first saw it" in page
+    assert "距索引首次发现 N 天" in page
+    assert page.count("index_first_seen") >= 2
+    assert "N days since the index first saw it" in mcp_server.mcp.instructions
